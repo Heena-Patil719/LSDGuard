@@ -1,12 +1,40 @@
-import React from "react";
+import React, { useEffect } from "react";
 import "./login.css";
 import loginImg from "../images/login.png";
-import google from "../images/google.png";   // add google icon
+import google from "../images/google.png";
+import {
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult
+} from "firebase/auth";
+import { auth, provider } from "../firebase";
 
 export default function Login() {
+
+  // Handle redirect result (mobile)
+  useEffect(() => {
+    getRedirectResult(auth).then((result) => {
+      if (result?.user) {
+        console.log(result.user);
+        alert("Google Login Successful!");
+      }
+    });
+  }, []);
+
+  const googleLogin = async () => {
+    if (window.innerWidth < 768) {
+      // Mobile → redirect
+      await signInWithRedirect(auth, provider);
+    } else {
+      // Desktop → popup
+      const result = await signInWithPopup(auth, provider);
+      console.log(result.user);
+      alert("Google Login Successful!");
+    }
+  };
+
   return (
     <div className="login-screen">
-
       <div className="login-container">
 
         <div className="icon-circle">
@@ -26,8 +54,7 @@ export default function Login() {
 
           <button className="signin-btn">Sign In</button>
 
-          {/* GOOGLE BUTTON */}
-          <button className="google-btn">
+          <button className="google-btn" onClick={googleLogin}>
             <img src={google} />
             Continue with Google
           </button>
@@ -38,12 +65,14 @@ export default function Login() {
             <span></span>
           </div>
 
-          <button className="signup-btn">Create New Account</button>
+          <button
+            className="signup-btn"
+            onClick={() => window.location.href="/signup"}>
+            Create New Account
+          </button>
 
         </div>
-
       </div>
-
     </div>
   );
 }

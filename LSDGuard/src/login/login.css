@@ -1,38 +1,43 @@
+/* MAIN SCREEN */
+
 .login-screen {
   min-height: 100vh;
   background: #3dd67a;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
+  padding: 20px;
 }
 
-/* container */
+/* CONTAINER */
 
 .login-container {
-  width: 330px;
+  width: 100%;
+  max-width: 420px;
   text-align: center;
+  color: black;
 }
 
-/* top image */
+/* IMAGE */
 
-.icon-circle {
-  margin: auto;
-}
-
+.top-img,
 .icon-circle img {
-  width: 200px;
+  width: 140px;
+  margin: auto;
+  display: block;
+  margin-bottom: 10px;
 }
 
-/* text */
+/* TITLE */
 
 h1 {
   color: white;
-  margin-top: 12px;
-  font-size: 40px;
+  margin-top: 10px;
+  font-size: 32px;
   font-weight: 600;
-  font-family:'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
 }
+
+/* SUB */
 
 .subtitle {
   color: #eaf3ee;
@@ -40,45 +45,37 @@ h1 {
   margin-bottom: 18px;
 }
 
-/* card */
+/* CARD */
 
 .card {
   background: white;
-  margin-left: 15px;
-  width: 300px;
-  padding: 10px;
+  width: 100%;
+  padding: 20px;
   border-radius: 22px;
   box-shadow: 0 12px 25px rgba(0,0,0,.12);
 }
 
-/* labels */
+/* INPUTS */
 
-label {
-  display: block;
-  text-align: left;
-  font-size: 12px;
-  margin-bottom: 5px;
+input,
+.role-select {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+color: black;
+  border: 1.5px solid #cfeedd;
+  background: white;
+  font-size: 14px;
   margin-top: 10px;
 }
 
-/* inputs */
+/* BUTTONS */
 
-input {
+.signin-btn,
+.google-btn {
   width: 100%;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1.5px solid #cfeedd;
-  background: white;
-  font-size: 13px;
-  outline: none;
-}
-
-/* sign in */
-
-.signin-btn {
-  width: 100%;
-  margin-top: 16px;
-  padding: 12px;
+  margin-top: 14px;
+  padding: 13px;
   background: #2fc26b;
   color: white;
   border-radius: 13px;
@@ -86,13 +83,36 @@ input {
   font-size: 15px;
 }
 
-/* divider */
+.google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.google-btn img {
+  width: 18px;
+}
+
+/* OUTLINE BUTTON */
+
+.signup-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 13px;
+  border: 2px solid #2fc26b;
+  background: transparent;
+  color: #2fc26b;
+  font-size: 14px;
+}
+
+/* DIVIDER */
 
 .divider {
   display: flex;
   align-items: center;
-  margin: 15px 0;
-  font-size: 11px;
+  margin: 18px 0;
+  font-size: 12px;
   color: gray;
 }
 
@@ -106,32 +126,37 @@ input {
   margin: 0 8px;
 }
 
-/* signup */
+/* LOCATION */
 
-.signup-btn {
-  width: 100%;
-  padding: 10px;
-  border-radius: 13px;
-  border: 1.8px solid #2fc26b;
-  background: transparent;
-  color: #2fc26b;
-  font-size: 14px;
-}
-
-.google-btn {
-  width: 100%;
-  margin-top: 12px;
-  padding: 10px;
-  border-radius: 12px;
-  border: 1px solid #ddd;
-  background: #2fc26b;
+.location-box {
   display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
-  font-size: 13px;
+  margin-top: 10px;
 }
 
-.google-btn img {
-  width: 18px;
+.loc-btn {
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  background: #2fc26b;
+  color: white;
+  font-size: 12px;
+}
+
+/* MOBILE OPTIMIZATION */
+
+@media (max-width: 600px) {
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .login-container {
+    max-width: 100%;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
 }

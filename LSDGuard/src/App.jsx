@@ -3,6 +3,8 @@ import cow from "./images/cow.png";
 
 import { BrowserRouter as Router, Routes, Route, useNavigate } from "react-router-dom";
 import Login from "./login/Login";
+import Signup from "./login/Signup";
+
 
 function Home() {
   const navigate = useNavigate();
@@ -17,7 +19,7 @@ function Home() {
 
         <h1 className="title">LSDGuard</h1>
 
-        <p className="subtitle">Early Detection & Outbreak Alert</p>
+        <p className="subtitle" color="#2c4928">Early Detection & Outbreak Alert</p>
 
         <img src={cow} className="cow-img" />
 
@@ -36,6 +38,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+
       </Routes>
     </Router>
   );
