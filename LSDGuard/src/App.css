@@ -1,0 +1,116 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui;
+}
+
+.wrapper {
+  background: #222;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+}
+
+.phone {
+  width: 390px;
+  height: 100vh;
+  background: #f7f2ea;
+  text-align: center;
+  padding: 40px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* soft blobs */
+.phone::before {
+  content: "";
+  position: absolute;
+  inset: -100px;
+  background:
+    radial-gradient(circle at 30% 25%, #ffffff 0 35%, transparent 36%),
+    radial-gradient(circle at 70% 80%, #ffffff 0 30%, transparent 31%);
+  opacity: .7;
+  z-index: 0;
+}
+.phone > * {
+  position: relative;
+  z-index: 2;
+}
+
+
+/* text */
+
+.tiny {
+  font-size: 13px;
+  color: #888;
+}
+
+.title {
+  font-size: 48px;
+  font-weight: 900;
+  color: #22c55e;
+  margin: 18px 0 6px;
+  animation: titleFloat 2.5s ease-in-out infinite;
+  font-family:fantasy;
+}
+
+.subtitle {
+  font-size: 18px;
+  color: #666;
+}
+
+/* Cow image */
+
+.cow-img {
+  width: 360px;
+  height: auto;
+
+  position: relative;
+  top: -240px;     /* THIS pulls cow UP under subtitle */
+
+  margin: 0 auto;
+  display: block;
+
+  animation: float 2s ease-in-out infinite;
+  z-index: 2;
+}
+
+
+/* Button */
+.start {
+  width: 85%;
+  background: #394b31;
+  color: white;
+  border: none;
+  padding: 16px;
+  border-radius: 30px;
+  font-size: 18px;
+
+  position: absolute;
+  bottom: 75px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  z-index: 5;
+}
+
+
+
+@keyframes float {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.tiny,
+.title,
+.subtitle {
+  position: relative;
+  z-index: 3;
+}
+
+@keyframes titleFloat {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
