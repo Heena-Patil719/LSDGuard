@@ -1,7 +1,12 @@
 import "./App.css";
 import cow from "./images/cow.png";
 
-export default function App() {
+import { BrowserRouter as Router, Routes, Route, useNavigate } from "react-router-dom";
+import Login from "./login/Login";
+
+function Home() {
+  const navigate = useNavigate();
+
   return (
     <div className="wrapper">
       <div className="phone">
@@ -14,15 +19,24 @@ export default function App() {
 
         <p className="subtitle">Early Detection & Outbreak Alert</p>
 
-        {/* Real cow image */}
         <img src={cow} className="cow-img" />
 
-
-        <button className="start">
+        <button className="start" onClick={() => navigate("/login")}>
           Get Started →
         </button>
 
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+      </Routes>
+    </Router>
   );
 }
