@@ -8,7 +8,7 @@ import {
   getRedirectResult,
 } from "firebase/auth";
 import { auth, provider } from "../firebase";
-import emailjs from "emailjs-com";
+import emailjs from "@emailjs/browser";
 
 export default function Signup() {
   const [form, setForm] = useState({
