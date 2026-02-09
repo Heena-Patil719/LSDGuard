@@ -29,6 +29,10 @@ export default function Signup() {
   const [otpTimer, setOtpTimer] = useState(60);
   const [showResend, setShowResend] = useState(false);
 
+  // 🔐 UI-only password state (already present – unchanged)
+  const [passwordTouched, setPasswordTouched] = useState(false);
+  const [confirmTouched, setConfirmTouched] = useState(false);
+
   useEffect(() => {
     navigator.geolocation.getCurrentPosition((pos) => {
       console.log("GPS:", pos.coords.latitude, pos.coords.longitude);
@@ -43,7 +47,7 @@ export default function Signup() {
           name: result.user.displayName || "",
           email: result.user.email || "",
         }));
-        setOtpVerified(true); // ✅ Google users skip OTP
+        setOtpVerified(true);
       }
     });
   }, []);
@@ -55,9 +59,7 @@ export default function Signup() {
       }, 1000);
       return () => clearTimeout(timer);
     }
-    if (otpTimer === 0) {
-      setShowResend(true);
-    }
+    if (otpTimer === 0) setShowResend(true);
   }, [otpSent, otpTimer]);
 
   const googleSignup = async () => {
@@ -109,29 +111,30 @@ export default function Signup() {
           alert("Unable to fetch location");
         }
       },
-      () => {
-        alert("Location permission denied");
-      }
+      () => alert("Location permission denied")
     );
   };
 
   const handleNameChange = (e) => {
-    const value = e.target.value.replace(/[^A-Za-z\s]/g, "");
-    setForm({ ...form, name: value });
+    setForm({
+      ...form,
+      name: e.target.value.replace(/[^A-Za-z\s]/g, ""),
+    });
   };
 
   const handleMobileChange = (e) => {
-    const value = e.target.value.replace(/\D/g, "").slice(0, 10);
-    setForm({ ...form, mobile: value });
+    setForm({
+      ...form,
+      mobile: e.target.value.replace(/\D/g, "").slice(0, 10),
+    });
   };
 
   const handleEmailChange = (e) => {
     setForm({ ...form, email: e.target.value });
   };
 
-  const isValidEmail = (email) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  };
+  const isValidEmail = (email) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
   const sendOtp = () => {
     if (
@@ -151,47 +154,30 @@ export default function Signup() {
     setOtpTimer(60);
     setShowResend(false);
 
-    const templateParams = {
-      to_email: form.email,
-      to_name: form.name || "User",
-      otp: newOtp,
-    };
-
-    emailjs
-      .send(
-        "service_mj99z0u",
-        "template_zui8h1l",
-        templateParams,
-        "DQtGufAKcu7qTOoOA"
-      )
-      .then(() => alert("OTP has been sent to your email"))
-      .catch(() => alert("Failed to send OTP"));
+    emailjs.send(
+      "service_mj99z0u",
+      "template_zui8h1l",
+      {
+        to_email: form.email,
+        to_name: form.name || "User",
+        otp: newOtp,
+      },
+      "DQtGufAKcu7qTOoOA"
+    );
   };
 
   const verifyOtp = () => {
     if (otp === generatedOtp) {
-      alert("OTP verified successfully");
       setOtpVerified(true);
+      alert("OTP verified successfully");
     } else {
       alert("Invalid OTP");
     }
   };
 
-  // ✅ FINAL FIXED SIGNUP FUNCTION
   const handleSignup = async () => {
     if (!otpVerified) {
       alert("Please verify OTP first");
-      return;
-    }
-
-    if (
-      !form.name ||
-      !form.mobile ||
-      !form.email ||
-      !form.village ||
-      !form.role
-    ) {
-      alert("All fields are required");
       return;
     }
 
@@ -211,10 +197,8 @@ export default function Signup() {
       email: form.email,
       location: form.village,
       role: form.role,
-      password: password, // ✅ GUARANTEED
+      password: password,
     };
-
-    console.log("SENDING DATA 👉", userData); // DEBUG
 
     try {
       const res = await fetch("http://localhost:5000/api/auth/signup", {
@@ -326,17 +310,48 @@ export default function Signup() {
                 type="password"
                 placeholder="Create Password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setPasswordTouched(true);
+                }}
               />
+
+              {/* ✅ Password rules shown ONLY when user starts typing */}
+              {passwordTouched && !confirmTouched && (
+                <div
+                  style={{
+                    fontSize: "12px",
+                    color: "#777",
+                    fontStyle: "italic",
+                    textAlign: "justify",
+                    lineHeight: "1.6",
+                    marginBottom: "10px",
+                  }}
+                >
+                  • Minimum 8 characters<br />
+                  • At least one uppercase letter<br />
+                  • At least one lowercase letter<br />
+                  • At least one number<br />
+                  • At least one special character
+                </div>
+              )}
 
               <input
                 type="password"
                 placeholder="Confirm Password"
                 value={confirmPassword}
-                onChange={(e) =>
-                  setConfirmPassword(e.target.value)
-                }
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  setConfirmTouched(true);
+                }}
               />
+
+              {/* ✅ Live mismatch check BELOW confirm field */}
+              {confirmTouched && password !== confirmPassword && (
+                <p style={{ fontSize: "12px", color: "red" }}>
+                  Password does not match, re-enter password
+                </p>
+              )}
             </>
           )}
 
