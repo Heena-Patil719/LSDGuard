@@ -2,18 +2,21 @@ import React, { useState, useEffect } from "react";
 import "./login.css";
 import signupImg from "../images/signup.png";
 import google from "../images/google.png";
-import { signInWithPopup, signInWithRedirect, getRedirectResult } from "firebase/auth";
+import {
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+} from "firebase/auth";
 import { auth, provider } from "../firebase";
 import emailjs from "emailjs-com";
 
 export default function Signup() {
-
   const [form, setForm] = useState({
     name: "",
     mobile: "",
     email: "",
     village: "",
-    role: "Farmer"
+    role: "Farmer",
   });
 
   const [otpSent, setOtpSent] = useState(false);
@@ -27,7 +30,7 @@ export default function Signup() {
   const [showResend, setShowResend] = useState(false);
 
   useEffect(() => {
-    navigator.geolocation.getCurrentPosition(pos => {
+    navigator.geolocation.getCurrentPosition((pos) => {
       console.log("GPS:", pos.coords.latitude, pos.coords.longitude);
     });
   }, []);
@@ -35,11 +38,12 @@ export default function Signup() {
   useEffect(() => {
     getRedirectResult(auth).then((result) => {
       if (result?.user) {
-        setForm(prev => ({
+        setForm((prev) => ({
           ...prev,
           name: result.user.displayName || "",
-          email: result.user.email || ""
+          email: result.user.email || "",
         }));
+        setOtpVerified(true); // ✅ Google users skip OTP
       }
     });
   }, []);
@@ -47,7 +51,7 @@ export default function Signup() {
   useEffect(() => {
     if (otpSent && otpTimer > 0) {
       const timer = setTimeout(() => {
-        setOtpTimer(prev => prev - 1);
+        setOtpTimer((prev) => prev - 1);
       }, 1000);
       return () => clearTimeout(timer);
     }
@@ -61,11 +65,12 @@ export default function Signup() {
       await signInWithRedirect(auth, provider);
     } else {
       const result = await signInWithPopup(auth, provider);
-      setForm(prev => ({
+      setForm((prev) => ({
         ...prev,
         name: result.user.displayName,
-        email: result.user.email
+        email: result.user.email,
       }));
+      setOtpVerified(true);
     }
   };
 
@@ -75,39 +80,39 @@ export default function Signup() {
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(async (pos) => {
-      const lat = pos.coords.latitude;
-      const lon = pos.coords.longitude;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
 
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
-        );
-        const data = await res.json();
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
+          );
+          const data = await res.json();
 
-        const area =
-          data.address.suburb ||
-          data.address.neighbourhood ||
-          data.address.village ||
-          data.address.town ||
-          data.address.city ||
-          "";
+          const area =
+            data.address.suburb ||
+            data.address.neighbourhood ||
+            data.address.village ||
+            data.address.town ||
+            data.address.city ||
+            "";
 
-        const city =
-          data.address.city ||
-          data.address.town ||
-          "";
+          const city = data.address.city || data.address.town || "";
 
-        setForm(prev => ({
-          ...prev,
-          village: `${area}${city ? ", " + city : ""}`
-        }));
-      } catch {
-        alert("Unable to fetch location");
+          setForm((prev) => ({
+            ...prev,
+            village: `${area}${city ? ", " + city : ""}`,
+          }));
+        } catch {
+          alert("Unable to fetch location");
+        }
+      },
+      () => {
+        alert("Location permission denied");
       }
-    }, () => {
-      alert("Location permission denied");
-    });
+    );
   };
 
   const handleNameChange = (e) => {
@@ -129,8 +134,14 @@ export default function Signup() {
   };
 
   const sendOtp = () => {
-    if (!form.email || !isValidEmail(form.email)) {
-      alert("Please enter a valid email ID");
+    if (
+      !form.name ||
+      !form.mobile ||
+      !form.village ||
+      !form.email ||
+      !isValidEmail(form.email)
+    ) {
+      alert("Please fill all required fields correctly");
       return;
     }
 
@@ -146,16 +157,15 @@ export default function Signup() {
       otp: newOtp,
     };
 
-    emailjs.send(
-      "service_mj99z0u",
-      "template_zui8h1l",
-      templateParams,
-      "DQtGufAKcu7qTOoOA"
-    ).then(() => {
-      alert("OTP has been sent to your email");
-    }).catch(() => {
-      alert("Failed to send OTP");
-    });
+    emailjs
+      .send(
+        "service_mj99z0u",
+        "template_zui8h1l",
+        templateParams,
+        "DQtGufAKcu7qTOoOA"
+      )
+      .then(() => alert("OTP has been sent to your email"))
+      .catch(() => alert("Failed to send OTP"));
   };
 
   const verifyOtp = () => {
@@ -167,45 +177,146 @@ export default function Signup() {
     }
   };
 
+  // ✅ FINAL FIXED SIGNUP FUNCTION
+  const handleSignup = async () => {
+    if (!otpVerified) {
+      alert("Please verify OTP first");
+      return;
+    }
+
+    if (
+      !form.name ||
+      !form.mobile ||
+      !form.email ||
+      !form.village ||
+      !form.role
+    ) {
+      alert("All fields are required");
+      return;
+    }
+
+    if (!password || !confirmPassword) {
+      alert("Please enter password");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      alert("Passwords do not match");
+      return;
+    }
+
+    const userData = {
+      name: form.name,
+      mobile: form.mobile,
+      email: form.email,
+      location: form.village,
+      role: form.role,
+      password: password, // ✅ GUARANTEED
+    };
+
+    console.log("SENDING DATA 👉", userData); // DEBUG
+
+    try {
+      const res = await fetch("http://localhost:5000/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userData),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        alert("Account created successfully");
+        window.location.href = "/login";
+      } else {
+        alert(data.message);
+      }
+    } catch {
+      alert("Server error");
+    }
+  };
+
   return (
     <div className="login-screen">
       <div className="login-container">
-
-        <img src={signupImg} className="top-img" />
+        <img src={signupImg} className="top-img" alt="signup" />
         <h1>Create Account</h1>
 
         <div className="card">
+          <input
+            placeholder="Full Name"
+            value={form.name}
+            onChange={handleNameChange}
+          />
 
-          <input placeholder="Full Name" value={form.name} onChange={handleNameChange} />
-          <input placeholder="Mobile Number" value={form.mobile} onChange={handleMobileChange} maxLength={10} />
-          <input placeholder="Email" value={form.email} onChange={handleEmailChange}
-            style={{ borderColor: form.email && !isValidEmail(form.email) ? "red" : "" }} />
+          <input
+            placeholder="Mobile Number"
+            value={form.mobile}
+            onChange={handleMobileChange}
+            maxLength={10}
+          />
+
+          <input
+            placeholder="Email"
+            value={form.email}
+            onChange={handleEmailChange}
+            style={{
+              borderColor:
+                form.email && !isValidEmail(form.email) ? "red" : "",
+            }}
+          />
 
           <div className="location-box">
-            <input placeholder="Village / Area" value={form.village}
-              onChange={e => setForm({ ...form, village: e.target.value })} />
-            <button type="button" className="loc-btn" onClick={getLocation}>Use My Location</button>
+            <input
+              placeholder="Village / Area"
+              value={form.village}
+              onChange={(e) =>
+                setForm({ ...form, village: e.target.value })
+              }
+            />
+            <button type="button" className="loc-btn" onClick={getLocation}>
+              Use My Location
+            </button>
           </div>
 
-          <select className="role-select" value={form.role}
-            onChange={e => setForm({ ...form, role: e.target.value })}>
+          <select
+            className="role-select"
+            value={form.role}
+            onChange={(e) =>
+              setForm({ ...form, role: e.target.value })
+            }
+          >
             <option value="">Select Role</option>
             <option value="Farmer">Farmer</option>
             <option value="Vet">Vet</option>
           </select>
 
-          <button className="signin-btn" onClick={sendOtp}>Verify With OTP</button>
+          {!otpVerified && (
+            <button className="signin-btn" onClick={sendOtp}>
+              Verify With OTP
+            </button>
+          )}
 
-          {otpSent && (
+          {otpSent && !otpVerified && (
             <>
-              <input placeholder="Enter OTP" value={otp} onChange={e => setOtp(e.target.value)} />
-              <p style={{ color: "gray", fontSize: "13px" }}>Time remaining: {otpTimer}s</p>
+              <input
+                placeholder="Enter OTP"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+              />
+              <p style={{ fontSize: "13px", color: "gray" }}>
+                Time remaining: {otpTimer}s
+              </p>
 
               {showResend && (
-                <button className="signin-btn" onClick={sendOtp}>Resend OTP</button>
+                <button className="signin-btn" onClick={sendOtp}>
+                  Resend OTP
+                </button>
               )}
 
-              <button className="signin-btn" onClick={verifyOtp}>Verify OTP</button>
+              <button className="signin-btn" onClick={verifyOtp}>
+                Verify OTP
+              </button>
             </>
           )}
 
@@ -215,44 +326,35 @@ export default function Signup() {
                 type="password"
                 placeholder="Create Password"
                 value={password}
-                onChange={e => setPassword(e.target.value)}
+                onChange={(e) => setPassword(e.target.value)}
               />
-
-              {password && !confirmPassword && (
-                <div style={{ color: "#999", fontSize: "13px", lineHeight: "1.4" }}>
-                  <div>• Password must be 8 characters long</div>
-                  <div>• First letter must be a capital letter</div>
-                  <div>• Must contain at least one lowercase letter</div>
-                  <div>• Must contain at least one number</div>
-                  <div>• Must contain at least one special character</div>
-                </div>
-              )}
 
               <input
                 type="password"
                 placeholder="Confirm Password"
                 value={confirmPassword}
-                onChange={e => setConfirmPassword(e.target.value)}
+                onChange={(e) =>
+                  setConfirmPassword(e.target.value)
+                }
               />
-
-              {confirmPassword && password !== confirmPassword && (
-                <p style={{ color: "red", fontSize: "13px" }}>
-                  Passwords do not match. Please re-enter.
-                </p>
-              )}
             </>
           )}
 
           <button className="google-btn" onClick={googleSignup}>
-            <img src={google} /> Continue with Google
+            <img src={google} alt="google" /> Continue with Google
           </button>
 
-          <div className="divider"><span></span><p>Have an account?</p><span></span></div>
+          <div className="divider">
+            <span></span>
+            <p>Have an account?</p>
+            <span></span>
+          </div>
 
-          <button className="signup-btn" onClick={() => window.location.href = "/login"}>
-            Login
-          </button>
-
+          {otpVerified && (
+            <button className="signup-btn" onClick={handleSignup}>
+              Sign-Up
+            </button>
+          )}
         </div>
       </div>
     </div>
