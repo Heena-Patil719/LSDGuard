@@ -6,13 +6,15 @@ import google from "../images/google.png";
 import {
   signInWithPopup,
   signInWithRedirect,
-  getRedirectResult
+  getRedirectResult,
 } from "firebase/auth";
 import { auth, provider } from "../firebase";
+import { useState } from "react";
 
 export default function Login() {
-
   const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
   // Handle redirect result (mobile)
   useEffect(() => {
@@ -20,26 +22,48 @@ export default function Login() {
       if (result?.user) {
         console.log(result.user);
         alert("Google Login Successful!");
+        navigate("/home"); // 👈 redirect after mobile login
       }
     });
-  }, []);
+  }, [navigate]);
+
+  const handleLogin = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        alert("Login Successful!");
+        navigate("/home");
+      } else {
+        alert(data.message);
+      }
+    } catch (error) {
+      alert("Server error");
+    }
+  };
 
   const googleLogin = async () => {
     if (window.innerWidth < 768) {
-      // Mobile → redirect
       await signInWithRedirect(auth, provider);
     } else {
-      // Desktop → popup
       const result = await signInWithPopup(auth, provider);
       console.log(result.user);
       alert("Google Login Successful!");
+      navigate("/home"); // 👈 redirect after desktop login
     }
   };
 
   return (
     <div className="login-screen">
       <div className="login-container">
-
         <div className="icon-circle">
           <img src={loginImg} />
         </div>
@@ -48,40 +72,47 @@ export default function Login() {
         <p className="subtitle">Sign in to continue monitoring your herd</p>
 
         <div className="card">
+          <input
+            placeholder="farmer@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
 
-          <label>Email Address</label>
-          <input placeholder="farmer@example.com" />
+          <input
+            placeholder="Enter your password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
 
-          <label>Password</label>
-          <input placeholder="Enter your password" type="password" />
-
-          <button className="signin-btn">Sign In</button>
+          <button className="signin-btn" onClick={handleLogin}>
+            Sign In
+          </button>
 
           <button className="google-btn" onClick={googleLogin}>
             <img src={google} />
             Continue with Google
           </button>
 
-<p
-  style={{
-    marginTop: "15px",
-    textAlign: "center",
-    fontSize: "14px",
-  }}
->
-  Don’t have an account?{" "}
-  <span
-    onClick={() => navigate("/signup")}
-    style={{
-      color: "#2f80ed",
-      cursor: "pointer",
-      fontWeight: "600",
-    }}
-  >
-    Sign Up
-  </span>
-</p>
-
+          <p
+            style={{
+              marginTop: "15px",
+              textAlign: "center",
+              fontSize: "14px",
+            }}
+          >
+            Don’t have an account?{" "}
+            <span
+              onClick={() => navigate("/signup")}
+              style={{
+                color: "#2f80ed",
+                cursor: "pointer",
+                fontWeight: "600",
+              }}
+            >
+              Sign Up
+            </span>
+          </p>
         </div>
       </div>
     </div>

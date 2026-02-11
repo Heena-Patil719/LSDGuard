@@ -4,9 +4,10 @@ import cow from "./images/cow.png";
 import { BrowserRouter as Router, Routes, Route, useNavigate } from "react-router-dom";
 import Login from "./login/Login";
 import Signup from "./login/Signup";
+import Home from "./pages/Home";
 
 
-function Home() {
+function Landing() {
   const navigate = useNavigate();
 
   return (
@@ -36,9 +37,12 @@ export default function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<Home />} />
+<Route path="/" element={<Landing />} />
+
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/home" element={<Home />} />
+
 
       </Routes>
     </Router>
