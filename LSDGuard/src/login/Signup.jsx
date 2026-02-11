@@ -8,7 +8,9 @@ import {
   getRedirectResult,
 } from "firebase/auth";
 import { auth, provider } from "../firebase";
+import { useNavigate } from "react-router-dom";
 import emailjs from "@emailjs/browser";
+
 
 export default function Signup() {
   const [form, setForm] = useState({
@@ -28,10 +30,14 @@ export default function Signup() {
 
   const [otpTimer, setOtpTimer] = useState(60);
   const [showResend, setShowResend] = useState(false);
+const navigate = useNavigate();
 
   // 🔐 UI-only password state (already present – unchanged)
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
+  
+const [showPassword, setShowPassword] = useState(false);
+const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -306,15 +312,32 @@ export default function Signup() {
 
           {otpVerified && (
             <>
-              <input
-                type="password"
-                placeholder="Create Password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setPasswordTouched(true);
-                }}
-              />
+<div style={{ position: "relative" }}>
+  <input
+    type={showPassword ? "text" : "password"}
+    placeholder="Create Password"
+    value={password}
+    onChange={(e) => {
+      setPassword(e.target.value);
+      setPasswordTouched(true);
+    }}
+  />
+
+  <span
+    onClick={() => setShowPassword(!showPassword)}
+    style={{
+      position: "absolute",
+      right: "10px",
+      top: "50%",
+      transform: "translateY(-50%)",
+      cursor: "pointer",
+      fontSize: "14px",
+    }}
+  >
+    {showPassword ? "🙈" : "👁"}
+  </span>
+</div>
+
 
               {/* ✅ Password rules shown ONLY when user starts typing */}
               {passwordTouched && !confirmTouched && (
@@ -336,15 +359,34 @@ export default function Signup() {
                 </div>
               )}
 
-              <input
-                type="password"
-                placeholder="Confirm Password"
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  setConfirmTouched(true);
-                }}
-              />
+<div style={{ position: "relative" }}>
+  <input
+    type={showConfirmPassword ? "text" : "password"}
+    placeholder="Confirm Password"
+    value={confirmPassword}
+    onChange={(e) => {
+      setConfirmPassword(e.target.value);
+      setConfirmTouched(true);
+    }}
+  />
+
+  <span
+    onClick={() =>
+      setShowConfirmPassword(!showConfirmPassword)
+    }
+    style={{
+      position: "absolute",
+      right: "10px",
+      top: "50%",
+      transform: "translateY(-50%)",
+      cursor: "pointer",
+      fontSize: "14px",
+    }}
+  >
+    {showConfirmPassword ? "🙈" : "👁"}
+  </span>
+</div>
+
 
               {/* ✅ Live mismatch check BELOW confirm field */}
               {confirmTouched && password !== confirmPassword && (
@@ -358,18 +400,57 @@ export default function Signup() {
           <button className="google-btn" onClick={googleSignup}>
             <img src={google} alt="google" /> Continue with Google
           </button>
+{!otpVerified && (
+  <p
+    style={{
+      marginTop: "15px",
+      textAlign: "center",
+      fontSize: "14px",
+    }}
+  >
+    Already have an account?{" "}
+    <span
+      onClick={() => navigate("/login")}
+      style={{
+        color: "#2f80ed",
+        cursor: "pointer",
+        fontWeight: "600",
+      }}
+    >
+      Login
+    </span>
+  </p>
+)}
 
-          <div className="divider">
-            <span></span>
-            <p>Have an account?</p>
-            <span></span>
-          </div>
 
           {otpVerified && (
             <button className="signup-btn" onClick={handleSignup}>
               Sign-Up
             </button>
           )}
+
+          {otpVerified && (
+  <p
+    style={{
+      marginTop: "10px",
+      textAlign: "center",
+      fontSize: "14px",
+    }}
+  >
+    Already have an account?{" "}
+    <span
+      onClick={() => navigate("/login")}
+      style={{
+        color: "#2f80ed",
+        cursor: "pointer",
+        fontWeight: "600",
+      }}
+    >
+      Login
+    </span>
+  </p>
+)}
+
         </div>
       </div>
     </div>

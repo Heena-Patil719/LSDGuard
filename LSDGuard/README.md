@@ -7,3 +7,6 @@ npm run dev -- --host
 
 node server.js
 : for db server (run in backedn folder)
+
+
+in backend:  npm install jsonwebtoken bcryptjs

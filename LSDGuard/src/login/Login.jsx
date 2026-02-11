@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import "./login.css";
 import loginImg from "../images/login.png";
 import google from "../images/google.png";
@@ -10,6 +11,8 @@ import {
 import { auth, provider } from "../firebase";
 
 export default function Login() {
+
+  const navigate = useNavigate();
 
   // Handle redirect result (mobile)
   useEffect(() => {
@@ -59,17 +62,25 @@ export default function Login() {
             Continue with Google
           </button>
 
-          <div className="divider">
-            <span></span>
-            <p>Don't have an account?</p>
-            <span></span>
-          </div>
-
-          <button
-            className="signup-btn"
-            onClick={() => window.location.href="/signup"}>
-            Create New Account
-          </button>
+<p
+  style={{
+    marginTop: "15px",
+    textAlign: "center",
+    fontSize: "14px",
+  }}
+>
+  Don’t have an account?{" "}
+  <span
+    onClick={() => navigate("/signup")}
+    style={{
+      color: "#2f80ed",
+      cursor: "pointer",
+      fontWeight: "600",
+    }}
+  >
+    Sign Up
+  </span>
+</p>
 
         </div>
       </div>
