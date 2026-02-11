@@ -18,14 +18,19 @@ export default function Login() {
 
   // Handle redirect result (mobile)
   useEffect(() => {
-    getRedirectResult(auth).then((result) => {
-      if (result?.user) {
-        console.log(result.user);
-        alert("Google Login Successful!");
-        navigate("/home"); // 👈 redirect after mobile login
-      }
-    });
-  }, [navigate]);
+  getRedirectResult(auth).then((result) => {
+    if (result?.user) {
+
+      localStorage.setItem("user", JSON.stringify({
+        name: result.user.displayName,
+        email: result.user.email
+      }));
+
+      navigate("/home");
+    }
+  });
+}, [navigate]);
+
 
   const handleLogin = async () => {
     try {
@@ -40,7 +45,12 @@ export default function Login() {
       const data = await response.json();
 
       if (response.ok) {
-        alert("Login Successful!");
+        // Save token
+        localStorage.setItem("token", data.token);
+
+        // Save user info
+        localStorage.setItem("user", JSON.stringify(data.user));
+
         navigate("/home");
       } else {
         alert(data.message);
@@ -54,10 +64,15 @@ export default function Login() {
     if (window.innerWidth < 768) {
       await signInWithRedirect(auth, provider);
     } else {
-      const result = await signInWithPopup(auth, provider);
-      console.log(result.user);
-      alert("Google Login Successful!");
-      navigate("/home"); // 👈 redirect after desktop login
+const result = await signInWithPopup(auth, provider);
+
+localStorage.setItem("user", JSON.stringify({
+  name: result.user.displayName,
+  email: result.user.email
+}));
+
+navigate("/home");
+
     }
   };
 
