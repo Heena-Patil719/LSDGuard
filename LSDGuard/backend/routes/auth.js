@@ -1,16 +1,93 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 const router = express.Router();
 
-// SIGNUP ROUTE
-router.post("/signup", async (req, res) => {
-  console.log("REQ BODY 👉", req.body);
 
+// ========================
+// SEND OTP
+// ========================
+router.post("/send-otp", async (req, res) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ message: "Email is required" });
+  }
+
+  try {
+    const existingUser = await User.findOne({ email });
+
+    // ❌ If already registered
+    if (existingUser && existingUser.password) {
+      return res.status(400).json({
+        message: "User already registered. Please login.",
+      });
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiryTime = new Date(Date.now() + 5 * 60 * 1000); // 5 mins
+
+    let user;
+
+    if (existingUser) {
+      user = existingUser;
+    } else {
+      user = new User({ email });
+    }
+
+    user.otp = otp;
+    user.otpExpiry = expiryTime;
+
+    await user.save();
+
+    res.json({ message: "OTP sent successfully" });
+
+  } catch (err) {
+    console.error("SEND OTP ERROR:", err);
+    res.status(500).json({ message: "Failed to send OTP" });
+  }
+});
+
+
+// ========================
+// VERIFY OTP
+// ========================
+router.post("/verify-otp", async (req, res) => {
+  const { email, otp } = req.body;
+
+  try {
+    const user = await User.findOne({ email });
+
+    if (!user || user.otp !== otp) {
+      return res.status(400).json({ message: "Invalid OTP" });
+    }
+
+    if (user.otpExpiry < new Date()) {
+      return res.status(400).json({ message: "OTP expired" });
+    }
+
+    // Clear OTP after verification
+    user.otp = null;
+    user.otpExpiry = null;
+
+    await user.save();
+
+    res.json({ message: "OTP verified successfully" });
+
+  } catch (err) {
+    console.error("VERIFY OTP ERROR:", err);
+    res.status(500).json({ message: "Verification failed" });
+  }
+});
+
+// ========================
+// SIGNUP ROUTE
+// ========================
+router.post("/signup", async (req, res) => {
   const { name, mobile, email, location, role, password } = req.body;
 
-  // 🔐 REQUIRED FIELD CHECK
   if (!name || !mobile || !email || !location || !role || !password) {
     return res.status(400).json({
       message: "All fields are required",
@@ -18,35 +95,74 @@ router.post("/signup", async (req, res) => {
   }
 
   try {
-    console.log("PASSWORD RECEIVED 👉", password ? "YES" : "NO");
+    const existingUser = await User.findOne({ email });
 
+    // ❌ No OTP record found
+    if (!existingUser) {
+      return res.status(400).json({
+        message: "Please verify OTP first.",
+      });
+    }
+
+    // ❌ Already fully registered
+    if (existingUser.password) {
+      return res.status(400).json({
+        message: "User already registered. Please login.",
+      });
+    }
+
+    // ❌ OTP not verified yet
+    if (existingUser.otp || existingUser.otpExpiry) {
+      return res.status(400).json({
+        message: "Please verify OTP first.",
+      });
+    }
+
+    // 🔐 Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    const user = new User({
-      name,
-      mobile,
-      email,
-      location,
-      role,
-      password: hashedPassword,
-    });
+    // ✅ Complete registration
+    existingUser.name = name;
+    existingUser.mobile = mobile;
+    existingUser.location = location;
+    existingUser.role = role;
+    existingUser.password = hashedPassword;
 
-    await user.save();
-    console.log("USER SAVED ✅");
+    await existingUser.save();
+
+    // 🔐 Generate JWT
+    const token = jwt.sign(
+      {
+        id: existingUser._id,
+        email: existingUser.email,
+        role: existingUser.role,
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
 
     res.status(201).json({
       message: "User registered successfully",
+      token,
+      user: {
+        id: existingUser._id,
+        name: existingUser.name,
+        email: existingUser.email,
+        role: existingUser.role,
+      },
     });
+
   } catch (err) {
-    console.error("SIGNUP ERROR 👉", err);
+    console.error("SIGNUP ERROR:", err);
     res.status(500).json({
       message: "Signup failed",
     });
   }
 });
 
-
+// ========================
 // TEST ROUTE
+// ========================
 router.get("/users", async (req, res) => {
   try {
     const users = await User.find();
@@ -55,5 +171,6 @@ router.get("/users", async (req, res) => {
     res.status(500).json({ message: "Failed to fetch users" });
   }
 });
+
 
 module.exports = router;
