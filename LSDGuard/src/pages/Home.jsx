@@ -1,9 +1,13 @@
 import React from "react";
 import { Menu, Bell } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import ViewAllCows from "./ViewAllCows";
 
 export default function Home() {
   const [userName, setUserName] = useState("");
+const navigate = useNavigate();
+const [showCows, setShowCows] = useState(false);
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -67,13 +71,21 @@ export default function Home() {
 
   {/* Action Buttons */}
   <div style={styles.cowActions}>
-    <button style={styles.primaryBtn}>
-      ➕ Add New Cow
-    </button>
+    <button 
+  style={styles.primaryBtn}
+  onClick={() => navigate("/add-cow")}
+>
+  ➕ Add New Cow
+</button>
 
-    <button style={styles.secondaryBtn}>
-      📋 View All Cows
-    </button>
+<button 
+  style={styles.secondaryBtn}
+  onClick={() => setShowCows(true)}
+
+>
+  📋 View All Cows
+</button>
+
   </div>
 </div>
 
@@ -93,6 +105,11 @@ export default function Home() {
         </div>
 
         <p style={styles.footerText}>Early detection saves cattle.</p>
+
+        {showCows && (
+  <ViewAllCows onClose={() => setShowCows(false)} />
+)}
+
       </div>
     </div>
   );
@@ -184,12 +201,6 @@ const styles = {
     boxShadow: "0 8px 20px rgba(0,0,0,0.06)",
   },
 
-  container: {
-    height: "100vh",
-    overflowY: "auto",
-    background: "#f3f4f6", // softer gray like screenshot
-    fontFamily: "sans-serif",
-  },
 
   graphPlaceholder: {
     height: "120px",

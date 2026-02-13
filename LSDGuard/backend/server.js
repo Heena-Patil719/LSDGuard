@@ -1,26 +1,28 @@
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
-const mongoose = require("mongoose");
 
 const connectDB = require("./db");
 const authRoutes = require("./routes/auth");
+const cowRoutes = require("./routes/cow");
 
 const app = express();
 
 // Connect DB
 connectDB();
 
-// Middleware
-app.use(cors());
+// 🔥 Middleware FIRST
+app.use(cors({
+  origin: "http://localhost:5173",
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  credentials: true,
+}));
+
 app.use(express.json());
 
-
-app.use("/api/auth", require("./routes/auth"));
-
-
-// Routes
+// 🔥 Routes AFTER middleware
 app.use("/api/auth", authRoutes);
+app.use("/api/cow", cowRoutes);
 
 // Root route
 app.get("/", (req, res) => {
@@ -29,11 +31,6 @@ app.get("/", (req, res) => {
 
 // Start server
 const PORT = process.env.PORT || 5000;
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("✅ MongoDB Atlas connected"))
-  .catch((err) => console.error("❌ MongoDB connection error:", err));
-
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });

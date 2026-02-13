@@ -8,9 +8,8 @@ import {
   getRedirectResult,
 } from "firebase/auth";
 import { auth, provider } from "../firebase";
-import { useNavigate } from "react-router-dom";
 import emailjs from "@emailjs/browser";
-
+import { useNavigate } from "react-router-dom";
 
 export default function Signup() {
   const [form, setForm] = useState({
@@ -30,14 +29,17 @@ export default function Signup() {
 
   const [otpTimer, setOtpTimer] = useState(60);
   const [showResend, setShowResend] = useState(false);
-const navigate = useNavigate();
 
   // 🔐 UI-only password state (already present – unchanged)
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
-  
-const [showPassword, setShowPassword] = useState(false);
+
+  const [showPassword, setShowPassword] = useState(false);
 const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const navigate = useNavigate();
+  const isValidPassword = (password) =>
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(password);
 
   useEffect(() => {
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -45,28 +47,34 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     });
   }, []);
 
-  useEffect(() => {
-    getRedirectResult(auth).then((result) => {
-      if (result?.user) {
-        setForm((prev) => ({
-          ...prev,
-          name: result.user.displayName || "",
-          email: result.user.email || "",
-        }));
-        setOtpVerified(true);
-      }
-    });
-  }, []);
+useEffect(() => {
+  getRedirectResult(auth).then((result) => {
+    if (result?.user) {
+      setForm((prev) => ({
+        ...prev,
+        name: result.user.displayName || "",
+        email: result.user.email || "",
+      }));
+      // DO NOT auto-verify OTP
+    }
+  });
+}, []);
 
   useEffect(() => {
-    if (otpSent && otpTimer > 0) {
-      const timer = setTimeout(() => {
-        setOtpTimer((prev) => prev - 1);
-      }, 1000);
-      return () => clearTimeout(timer);
-    }
-    if (otpTimer === 0) setShowResend(true);
-  }, [otpSent, otpTimer]);
+  let interval;
+
+  if (otpSent && otpTimer > 0) {
+    interval = setInterval(() => {
+      setOtpTimer((prev) => prev - 1);
+    }, 1000);
+  }
+
+  if (otpTimer === 0) {
+    setShowResend(true);
+  }
+
+  return () => clearInterval(interval);
+}, [otpSent, otpTimer]);
 
   const googleSignup = async () => {
     if (window.innerWidth < 768) {
@@ -95,7 +103,7 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
         try {
           const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`,
           );
           const data = await res.json();
 
@@ -117,7 +125,7 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
           alert("Unable to fetch location");
         }
       },
-      () => alert("Location permission denied")
+      () => alert("Location permission denied"),
     );
   };
 
@@ -139,56 +147,67 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     setForm({ ...form, email: e.target.value });
   };
 
-  const isValidEmail = (email) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
   const sendOtp = () => {
-    if (
-      !form.name ||
-      !form.mobile ||
-      !form.village ||
-      !form.email ||
-      !isValidEmail(form.email)
-    ) {
-      alert("Please fill all required fields correctly");
-      return;
-    }
+  if (
+    !form.name ||
+    !form.mobile ||
+    !form.village ||
+    !form.email ||
+    !isValidEmail(form.email)
+  ) {
+    alert("Please fill all required fields correctly");
+    return;
+  }
 
-    const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(newOtp);
-    setOtpSent(true);
-    setOtpTimer(60);
-    setShowResend(false);
+  const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    emailjs.send(
-      "service_mj99z0u",
-      "template_zui8h1l",
-      {
-        to_email: form.email,
-        to_name: form.name || "User",
-        otp: newOtp,
-      },
-      "DQtGufAKcu7qTOoOA"
-    );
-  };
+  setGeneratedOtp(newOtp);
+  setOtpSent(true);
+  setOtpTimer(60);
+  setShowResend(false);   // 🔥 Reset resend button
+  setOtp("");             // 🔥 Clear old OTP input
 
-  const verifyOtp = () => {
-    if (otp === generatedOtp) {
-      setOtpVerified(true);
-      alert("OTP verified successfully");
-    } else {
-      alert("Invalid OTP");
-    }
-  };
+  emailjs.send(
+    "service_mj99z0u",
+    "template_zui8h1l",
+    {
+      to_email: form.email,
+      to_name: form.name || "User",
+      otp: newOtp,
+    },
+    "DQtGufAKcu7qTOoOA"
+  );
+};
+
+const verifyOtp = () => {
+  if (otp.trim() === generatedOtp) {
+    setOtpVerified(true);
+    setOtpSent(false); // VERY IMPORTANT
+    alert("OTP verified successfully");
+  } else {
+    alert("Invalid OTP");
+  }
+};
+
 
   const handleSignup = async () => {
+
     if (!otpVerified) {
-      alert("Please verify OTP first");
-      return;
-    }
+  alert("Please verify OTP first");
+  return;
+}
 
     if (!password || !confirmPassword) {
       alert("Please enter password");
+      return;
+    }
+
+    if (!isValidPassword(password)) {
+      alert(
+        "Password must contain:\n• Minimum 8 characters\n• One uppercase\n• One lowercase\n• One number\n• One special character",
+      );
       return;
     }
 
@@ -216,15 +235,24 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
       const data = await res.json();
 
       if (res.ok) {
-        alert("Account created successfully");
-        window.location.href = "/login";
-      } else {
+  alert("Account created successfully");
+
+  // optional: auto login
+  localStorage.setItem("user", JSON.stringify(userData));
+
+  navigate("/login");
+}
+ else {
         alert(data.message);
       }
     } catch {
       alert("Server error");
     }
   };
+
+  console.log("otpVerified:", otpVerified);
+console.log("OTP SENT:", otpSent);
+console.log("OTP VERIFIED:", otpVerified);
 
   return (
     <div className="login-screen">
@@ -251,8 +279,7 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
             value={form.email}
             onChange={handleEmailChange}
             style={{
-              borderColor:
-                form.email && !isValidEmail(form.email) ? "red" : "",
+              borderColor: form.email && !isValidEmail(form.email) ? "red" : "",
             }}
           />
 
@@ -260,9 +287,7 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
             <input
               placeholder="Village / Area"
               value={form.village}
-              onChange={(e) =>
-                setForm({ ...form, village: e.target.value })
-              }
+              onChange={(e) => setForm({ ...form, village: e.target.value })}
             />
             <button type="button" className="loc-btn" onClick={getLocation}>
               Use My Location
@@ -272,47 +297,48 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
           <select
             className="role-select"
             value={form.role}
-            onChange={(e) =>
-              setForm({ ...form, role: e.target.value })
-            }
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
           >
             <option value="">Select Role</option>
             <option value="Farmer">Farmer</option>
             <option value="Vet">Vet</option>
           </select>
+{/* VERIFY WITH OTP BUTTON */}
+{/* STEP 1 — Send OTP */}
+{!otpSent && !otpVerified && (
+  <button type="button" className="signin-btn" onClick={sendOtp}>
+    Verify With OTP
+  </button>
+)}
 
-          {!otpVerified && (
-            <button className="signin-btn" onClick={sendOtp}>
-              Verify With OTP
-            </button>
-          )}
+{/* STEP 2 — Enter & Verify OTP */}
+{otpSent && !otpVerified && (
+  <>
+    <input
+      placeholder="Enter OTP"
+      value={otp}
+      onChange={(e) => setOtp(e.target.value)}
+    />
 
-          {otpSent && !otpVerified && (
-            <>
-              <input
-                placeholder="Enter OTP"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-              />
-              <p style={{ fontSize: "13px", color: "gray" }}>
-                Time remaining: {otpTimer}s
-              </p>
+    <p style={{ fontSize: "13px", color: "gray" }}>
+      Time remaining: {otpTimer}s
+    </p>
 
-              {showResend && (
-                <button className="signin-btn" onClick={sendOtp}>
-                  Resend OTP
-                </button>
-              )}
+    {showResend && (
+      <button type="button" className="signin-btn" onClick={sendOtp}>
+        Resend OTP
+      </button>
+    )}
 
-              <button className="signin-btn" onClick={verifyOtp}>
-                Verify OTP
-              </button>
-            </>
-          )}
+    <button type="button" className="signin-btn" onClick={verifyOtp}>
+      Verify OTP
+    </button>
+  </>
+)}
 
           {otpVerified && (
             <>
-<div style={{ position: "relative" }}>
+<div className="password-field">
   <input
     type={showPassword ? "text" : "password"}
     placeholder="Create Password"
@@ -324,15 +350,8 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   />
 
   <span
+    className="toggle-eye"
     onClick={() => setShowPassword(!showPassword)}
-    style={{
-      position: "absolute",
-      right: "10px",
-      top: "50%",
-      transform: "translateY(-50%)",
-      cursor: "pointer",
-      fontSize: "14px",
-    }}
   >
     {showPassword ? "🙈" : "👁"}
   </span>
@@ -340,26 +359,29 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
 
               {/* ✅ Password rules shown ONLY when user starts typing */}
-              {passwordTouched && !confirmTouched && (
+              {passwordTouched && !isValidPassword(password) && (
                 <div
                   style={{
                     fontSize: "12px",
-                    color: "#777",
+                    color: "red",
+
                     fontStyle: "italic",
                     textAlign: "justify",
                     lineHeight: "1.6",
                     marginBottom: "10px",
                   }}
                 >
-                  • Minimum 8 characters<br />
-                  • At least one uppercase letter<br />
-                  • At least one lowercase letter<br />
-                  • At least one number<br />
-                  • At least one special character
+                  • Minimum 8 characters
+                  <br />
+                  • At least one uppercase letter
+                  <br />
+                  • At least one lowercase letter
+                  <br />
+                  • At least one number
+                  <br />• At least one special character
                 </div>
               )}
-
-<div style={{ position: "relative" }}>
+<div className="password-field">
   <input
     type={showConfirmPassword ? "text" : "password"}
     placeholder="Confirm Password"
@@ -371,17 +393,10 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   />
 
   <span
+    className="toggle-eye"
     onClick={() =>
       setShowConfirmPassword(!showConfirmPassword)
     }
-    style={{
-      position: "absolute",
-      right: "10px",
-      top: "50%",
-      transform: "translateY(-50%)",
-      cursor: "pointer",
-      fontSize: "14px",
-    }}
   >
     {showConfirmPassword ? "🙈" : "👁"}
   </span>
@@ -397,60 +412,20 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
             </>
           )}
 
-          <button className="google-btn" onClick={googleSignup}>
+          <button type="button" className="google-btn" onClick={googleSignup}>
             <img src={google} alt="google" /> Continue with Google
           </button>
-{!otpVerified && (
-  <p
-    style={{
-      marginTop: "15px",
-      textAlign: "center",
-      fontSize: "14px",
-    }}
-  >
-    Already have an account?{" "}
-    <span
-      onClick={() => navigate("/login")}
-      style={{
-        color: "#2f80ed",
-        cursor: "pointer",
-        fontWeight: "600",
-      }}
-    >
-      Login
-    </span>
-  </p>
+{otpVerified && (
+  <button type="button" className="signup-btn" onClick={handleSignup}>
+    Sign-Up
+  </button>
 )}
 
+<p className="auth-switch">
+  Already have an account? Login
+</p>
 
-          {otpVerified && (
-            <button className="signup-btn" onClick={handleSignup}>
-              Sign-Up
-            </button>
-          )}
-
-          {otpVerified && (
-  <p
-    style={{
-      marginTop: "10px",
-      textAlign: "center",
-      fontSize: "14px",
-    }}
-  >
-    Already have an account?{" "}
-    <span
-      onClick={() => navigate("/login")}
-      style={{
-        color: "#2f80ed",
-        cursor: "pointer",
-        fontWeight: "600",
-      }}
-    >
-      Login
-    </span>
-  </p>
-)}
-
+          
         </div>
       </div>
     </div>

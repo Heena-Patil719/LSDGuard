@@ -160,3 +160,66 @@ color: black;
   }
 
 }
+
+.auth-switch {
+  margin-top: 15px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.auth-link {
+  color: #2f80ed;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.auth-link:hover {
+  opacity: 0.8;
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 40px; /* space for eye */
+}
+
+.toggle-eye {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  font-size: 16px;
+  user-select: none;
+}
+
+.otp-section {
+  margin-top: 10px;
+}
+
+.otp-timer {
+  font-size: 13px;
+  color: gray;
+  margin: 6px 0 10px 0;
+}
+
+.signup-btn {
+  width: 100%;
+  padding: 12px;
+  background: #2ecc71;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 10px;
+  transition: 0.2s ease;
+}
+
+.signup-btn:hover {
+  opacity: 0.9;
+}

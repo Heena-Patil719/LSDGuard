@@ -11,10 +11,12 @@ import {
 import { auth, provider } from "../firebase";
 import { useState } from "react";
 
+
 export default function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+const [showPassword, setShowPassword] = useState(false);
 
   // Handle redirect result (mobile)
   useEffect(() => {
@@ -93,12 +95,21 @@ navigate("/home");
             onChange={(e) => setEmail(e.target.value)}
           />
 
-          <input
-            placeholder="Enter your password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+<div className="password-field">
+  <input
+    type={showPassword ? "text" : "password"}
+    placeholder="Enter your password"
+    value={password}
+    onChange={(e) => setPassword(e.target.value)}
+  />
+
+  <span
+    className="toggle-eye"
+    onClick={() => setShowPassword(!showPassword)}
+  >
+    {showPassword ? "🙈" : "👁"}
+  </span>
+</div>
 
           <button className="signin-btn" onClick={handleLogin}>
             Sign In

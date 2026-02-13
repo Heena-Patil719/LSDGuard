@@ -10,3 +10,6 @@ node server.js
 
 
 in backend:  npm install jsonwebtoken bcryptjs
+in lsd: npm install bcrypt
+npm install lucide-react
+
