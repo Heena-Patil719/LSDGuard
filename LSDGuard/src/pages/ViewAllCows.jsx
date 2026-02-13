@@ -1,8 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+if (typeof document !== "undefined") {
+  const style = document.createElement("style");
+  style.innerHTML = `
+    @keyframes slideUp {
+      from {
+        transform: translateY(40px);
+        opacity: 0;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 export default function ViewAllCows({ onClose }) {
-     const [cows, setCows] = useState([]);
+  const [cows, setCows] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,9 +45,8 @@ export default function ViewAllCows({ onClose }) {
         <div style={styles.header}>
           <h2 style={styles.title}>🐄 My Cows</h2>
           <button style={styles.closeBtn} onClick={onClose}>
-  ←
-</button>
-
+            ←
+          </button>
         </div>
 
         {loading ? (
@@ -38,10 +54,7 @@ export default function ViewAllCows({ onClose }) {
         ) : cows.length === 0 ? (
           <div style={styles.emptyBox}>
             <p>No cows added yet</p>
-            <button
-              style={styles.addBtn}
-              onClick={() => navigate("/add-cow")}
-            >
+            <button style={styles.addBtn} onClick={() => navigate("/add-cow")}>
               ➕ Add Cow
             </button>
           </div>
@@ -60,9 +73,7 @@ export default function ViewAllCows({ onClose }) {
                     <span>
                       🎂 {cow.ageYears}y {cow.ageMonths}m
                     </span>
-                    <span>
-                      ⚥ {cow.gender}
-                    </span>
+                    <span>⚥ {cow.gender}</span>
                   </div>
                 </div>
               </div>
@@ -97,6 +108,7 @@ const styles = {
     padding: "20px",
     boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
     display: "flex",
+    animation: "slideUp 0.3s ease",
     flexDirection: "column",
   },
 

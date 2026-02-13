@@ -18,45 +18,54 @@ export default function AddCow() {
   });
 
   const handleSubmit = async () => {
-    const user = JSON.parse(localStorage.getItem("user"));
+  const user = JSON.parse(localStorage.getItem("user"));
 
-    if (!user) {
-      alert("User not logged in");
-      return;
-    }
+  if (!user) {
+    alert("User not logged in");
+    return;
+  }
 
-    const response = await fetch("http://localhost:5000/api/cow/add", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        userId: user._id,
-        cowName: form.cowName,
-        gender,
-        milkProduction: gender === "Female" ? Number(form.milkProduction) : 0,
-        dateOfBirth: form.dateOfBirth,
-        vaccinationsDone: Math.max(0, Number(form.vaccinationsDone)),
-        vaccinationsPending: Math.max(0, Number(form.vaccinationsPending)),
-        healthReport: report ? report.name : null,
-      }),
+  const formData = new FormData();
+
+  formData.append("userId", user._id);
+  formData.append("cowName", form.cowName);
+  formData.append("gender", gender);
+  formData.append(
+    "milkProduction",
+    gender === "Female" ? Number(form.milkProduction) : 0
+  );
+  formData.append("dateOfBirth", form.dateOfBirth);
+  formData.append("vaccinationsDone", form.vaccinationsDone);
+  formData.append("vaccinationsPending", form.vaccinationsPending);
+
+  if (photo) {
+    formData.append("photo", photo);
+  }
+
+  if (report) {
+    formData.append("healthReport", report);
+  }
+
+  const response = await fetch("http://localhost:5000/api/cow/add", {
+    method: "POST",
+    body: formData,   // 🔥 IMPORTANT: NOT JSON anymore
+  });
+
+  const data = await response.json();
+
+  if (response.ok) {
+    Swal.fire({
+      icon: "success",
+      title: "Cow Added 🐄",
+      text: "Your cow has been added successfully!",
+      confirmButtonColor: "#2fb765",
+    }).then(() => {
+      navigate("/home");
     });
-
-    const data = await response.json();
-
-    if (response.ok) {
-      Swal.fire({
-        icon: "success",
-        title: "Cow Added 🐄",
-        text: "Your cow has been added successfully!",
-        confirmButtonColor: "#2fb765",
-      }).then(() => {
-        navigate("/home");
-      });
-    } else {
-      alert(data.message || "Something went wrong");
-    }
-  };
+  } else {
+    alert(data.message || "Something went wrong");
+  }
+};
 
   const handlePhotoChange = (e) => {
     const file = e.target.files[0];
