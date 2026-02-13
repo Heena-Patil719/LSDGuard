@@ -48,7 +48,7 @@ export default function AddCow() {
 
   const response = await fetch("http://localhost:5000/api/cow/add", {
     method: "POST",
-    body: formData,   // 🔥 IMPORTANT: NOT JSON anymore
+    body: formData,
   });
 
   const data = await response.json();
@@ -66,6 +66,7 @@ export default function AddCow() {
     alert(data.message || "Something went wrong");
   }
 };
+
 
   const handlePhotoChange = (e) => {
     const file = e.target.files[0];

@@ -28,6 +28,9 @@ router.post(
   ]),
   async (req, res) => {
   try {
+       console.log("FILES:", req.files);   // 👈 ADD HERE
+    console.log("BODY:", req.body);     // 👈 ALSO ADD THIS
+
     const {
       userId,
       cowName,
@@ -82,8 +85,11 @@ milkProduction: gender === "Female" ? Number(milkProduction) : 0,
 vaccinationsDone: Math.max(0, Number(vaccinationsDone) || 0),
 vaccinationsPending: Math.max(0, Number(vaccinationsPending) || 0),
 
-      healthReport: healthReport || null,
-    });
+      photo: req.files?.photo ? req.files.photo[0].filename : null,
+healthReport: req.files?.healthReport
+  ? req.files.healthReport[0].filename
+  : null,
+    }); 
 
     await newCow.save();
 

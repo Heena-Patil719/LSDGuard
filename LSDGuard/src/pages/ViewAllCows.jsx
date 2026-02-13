@@ -62,9 +62,20 @@ export default function ViewAllCows({ onClose }) {
           <div style={styles.list}>
             {cows.map((cow) => (
               <div key={cow._id} style={styles.card}>
-                <div style={styles.avatar}>
-                  {cow.gender === "Female" ? "🐄" : "🐃"}
-                </div>
+              <div style={styles.avatar}>
+  {cow.photo ? (
+    <img
+      src={`http://localhost:5000/uploads/${cow.photo}`}
+      alt="cow"
+      style={styles.avatarImg}
+    />
+  ) : cow.gender === "Female" ? (
+    "🐄"
+  ) : (
+    "🐃"
+  )}
+</div>
+
 
                 <div style={{ flex: 1 }}>
                   <div style={styles.cowName}>{cow.cowName}</div>
@@ -195,4 +206,11 @@ const styles = {
   centerText: {
     textAlign: "center",
   },
+  avatarImg: {
+  width: "100%",
+  height: "100%",
+  objectFit: "cover",
+  borderRadius: "15px",
+},
+
 };
