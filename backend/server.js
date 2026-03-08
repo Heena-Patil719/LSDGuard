@@ -1,4 +1,5 @@
 const express = require("express");
+
 const cors = require("cors");
 require("dotenv").config();
 
@@ -7,7 +8,7 @@ const authRoutes = require("./routes/auth");
 const cowRoutes = require("./routes/cow");
 
 const app = express();
-
+app.use("/uploads", express.static("uploads"));
 // Connect DB
 connectDB();
 

@@ -8,13 +8,25 @@ export default function Home() {
   const [userName, setUserName] = useState("");
 const navigate = useNavigate();
 const [showCows, setShowCows] = useState(false);
-
+const [cows, setCows] = useState([]);
+const [selectedCow, setSelectedCow] = useState(null);
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (storedUser) {
-      const parsedUser = JSON.parse(storedUser);
-      setUserName(parsedUser.name);
-    }
+
+const storedUser = localStorage.getItem("user");
+
+  if (storedUser) {
+    const parsedUser = JSON.parse(storedUser);
+    setUserName(parsedUser.name);
+
+    fetch(`http://localhost:5000/api/cow/user/${parsedUser._id}`)
+      .then((res) => res.json())
+      .then((data) => {
+        setCows(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        setCows([]);
+      });
+  }
   }, []);
 
   return (
@@ -55,19 +67,61 @@ const [showCows, setShowCows] = useState(false);
     <h3 style={{ margin: 0, fontSize: "16px" }}>
       Cattle Health Overview
     </h3>
+    
   </div>
+  <select
+  style={styles.dropdown}
+  onChange={(e) => {
+    const cow = cows.find(c => c._id === e.target.value);
+    setSelectedCow(cow);
+  }}
+>
+  <option value="">Select Cow</option>
 
+  {cows.map((cow) => (
+    <option key={cow._id} value={cow._id}>
+      {cow.cowName}
+    </option>
+  ))}
+</select>
   {/* Empty State */}
+  {selectedCow ? (
+  <div style={styles.cowInfo}>
+
+{selectedCow.photo && (
+  <img
+    src={`http://localhost:5000/uploads/${selectedCow.photo}`}
+    alt="cow"
+    style={styles.cowImage}
+  />
+)}
+
+    <h4 style={{ color: "#111827", marginBottom: "6px" }}>
+  {selectedCow.cowName}
+</h4>
+<p style={{ color: "#374151" }}>
+  Age: {selectedCow.ageYears}y {selectedCow.ageMonths}m
+</p>
+
+<p style={{ color: "#374151" }}>
+  Gender: {selectedCow.gender}
+</p>
+
+<p style={{ color: "#16a34a", fontWeight: "600" }}>
+  Status: Healthy
+</p>
+  </div>
+) : (
+
   <div style={{
     textAlign: "center",
     marginTop: "20px",
-    color: "#6b7280"
+    color: "#41464e"
   }}>
     <div style={{ fontSize: "40px" }}>🐄</div>
-    <p style={{ marginTop: "10px" }}>
-      No cattle scanned yet. Start your first scan!
-    </p>
+    <p>No cow selected. Choose one from dropdown.</p>
   </div>
+)}
 
   {/* Action Buttons */}
   <div style={styles.cowActions}>
@@ -262,5 +316,30 @@ secondaryBtn: {
   fontWeight: "600",
   cursor: "pointer",
 },
+dropdown: {
+  width: "100%",
+  padding: "10px",
+  marginTop: "15px",
+  borderRadius: "10px",
+  background: "#f0f0f0",
+  border: "1px solid #3c3434",
+  fontSize: "14px",
+  color: "#000", // makes dropdown text black
+},
 
+cowInfo: {
+  marginTop: "20px",
+  padding: "15px",
+  borderRadius: "12px",
+  background: "#f9fafb",
+  color: "#111827",   // 👈 add this
+},
+
+cowImage: {
+  width: "100%",
+  maxHeight: "180px",
+  objectFit: "cover",
+  borderRadius: "12px",
+  marginBottom: "10px",
+},
 };
