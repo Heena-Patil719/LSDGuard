@@ -24,18 +24,15 @@ export default function CowsPage() {
 
   }, []);
 
-  // COUNT VALUES
   const totalCows = cows.length;
   const maleCount = cows.filter(c => c.gender === "Male").length;
   const femaleCount = cows.filter(c => c.gender === "Female").length;
 
-  // FILTER LOGIC
   const filteredCows =
     genderFilter === "all"
       ? cows
       : cows.filter(c => c.gender === genderFilter);
 
-  // DELETE FUNCTION
   const handleDelete = async (cowId, e) => {
 
     e.stopPropagation();
@@ -64,30 +61,40 @@ export default function CowsPage() {
 
   return (
 
-    <div
-      style={{
-        width: "100%",
-        maxWidth: "1800px",
-        margin: "0 auto",
-        padding: "20px",
-        boxSizing: "border-box",
-        backgroundColor: "#eafaf1",
-        minHeight: "100vh"
-      }}
-    >
+<div
+  style={{
+    width: "100%",
+    minHeight: "100vh",
+    padding: "24px",
+    boxSizing: "border-box",
+    backgroundColor: "#eafaf1"
+  }}
+>
 
       {/* Header */}
       <div
         style={{
           width: "100%",
           background: "linear-gradient(135deg,#2fb365,#28a45c)",
-          padding: "20px",
-          borderRadius: "14px",
+          padding: "22px",
+          borderRadius: "16px",
           color: "white",
-          marginBottom: "18px",
-          boxShadow: "0 4px 10px rgba(0,0,0,0.15)"
+          marginBottom: "20px",
+          boxShadow: "0 6px 14px rgba(0,0,0,0.15)"
         }}
       >
+
+        {/* Back Arrow */}
+        <div
+          onClick={() => navigate(-1)}
+          style={{
+            fontSize: "20px",
+            cursor: "pointer",
+            marginBottom: "10px"
+          }}
+        >
+          ←
+        </div>
 
         <h2 style={{ margin: 0 }}>🐄 My Cows</h2>
 
@@ -97,12 +104,13 @@ export default function CowsPage() {
 
       </div>
 
-      {/* COUNT DISPLAY */}
+
+      {/* Count Section */}
       <div
         style={{
           display: "flex",
           gap: "20px",
-          marginBottom: "15px",
+          marginBottom: "18px",
           fontSize: "16px",
           fontWeight: "500"
         }}
@@ -112,14 +120,15 @@ export default function CowsPage() {
         <span>Female: {femaleCount}</span>
       </div>
 
-      {/* FILTER */}
-      <div style={{ marginBottom: "20px" }}>
+
+      {/* Filter */}
+      <div style={{ marginBottom: "22px" }}>
 
         <select
           value={genderFilter}
           onChange={(e) => setGenderFilter(e.target.value)}
           style={{
-            padding: "8px 10px",
+            padding: "8px 12px",
             borderRadius: "8px",
             border: "1px solid #ccc",
             fontSize: "14px"
@@ -131,6 +140,7 @@ export default function CowsPage() {
         </select>
 
       </div>
+
 
       {/* Cow Cards */}
       {filteredCows.map((cow) => (
@@ -144,11 +154,11 @@ export default function CowsPage() {
             alignItems: "center",
             justifyContent: "space-between",
             gap: "18px",
-            padding: "18px",
-            marginBottom: "16px",
-            borderRadius: "16px",
-            background: "linear-gradient(145deg,#ffffff,#f3f6f7)",
-            boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
+            padding: "20px",
+            marginBottom: "18px",
+            borderRadius: "18px",
+            background: "#f7f9fa",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
             cursor: "pointer"
           }}
         >
@@ -156,8 +166,8 @@ export default function CowsPage() {
           {/* Cow Image */}
           <div
             style={{
-              width: "70px",
-              height: "70px",
+              width: "80px",
+              height: "80px",
               borderRadius: "50%",
               overflow: "hidden",
               background: "#eee",
@@ -181,10 +191,11 @@ export default function CowsPage() {
 
           </div>
 
+
           {/* Cow Info */}
           <div style={{ flex: 1 }}>
 
-            <h3 style={{ margin: 0, fontSize: "19px" }}>
+            <h3 style={{ margin: 0, fontSize: "20px" }}>
               {cow.cowName}
             </h3>
 
@@ -198,18 +209,18 @@ export default function CowsPage() {
 
           </div>
 
-          {/* RIGHT SIDE BUTTONS */}
-          <div style={{ display: "flex", alignItems: "center", gap: "15px" }}>
 
-            {/* DELETE BUTTON */}
+          {/* Right Side */}
+          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+
             <button
               onClick={(e) => handleDelete(cow._id, e)}
               style={{
                 border: "none",
-                background: "#fee2e2",
+                background: "#fde4e4",
                 color: "#dc2626",
-                borderRadius: "8px",
-                padding: "6px 10px",
+                borderRadius: "10px",
+                padding: "7px 10px",
                 cursor: "pointer",
                 fontSize: "16px"
               }}
@@ -217,7 +228,7 @@ export default function CowsPage() {
               🗑
             </button>
 
-            <div style={{ fontSize: "24px", color: "#888" }}>›</div>
+            <div style={{ fontSize: "22px", color: "#777" }}>›</div>
 
           </div>
 

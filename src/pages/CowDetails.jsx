@@ -14,7 +14,6 @@ export default function CowDetails() {
   const [monthFilter, setMonthFilter] = useState("all");
   const [yearFilter, setYearFilter] = useState("all");
 
-  // 🔴 FIXED HERE
   useEffect(() => {
     loadData();
   }, [id]);
@@ -26,9 +25,6 @@ export default function CowDetails() {
       setCow(cowData);
 
       const scanData = await getCowScans(id);
-
-      console.log("Scans received:", scanData); // debug check
-
       setScans(scanData);
 
     } catch (err) {
@@ -60,8 +56,8 @@ export default function CowDetails() {
 
     <div
       style={{
-        padding: "16px",
-        maxWidth: "500px",
+        padding: "20px",
+        maxWidth: "520px",
         margin: "auto",
         backgroundColor: "#eafaf1",
         minHeight: "100vh"
@@ -72,13 +68,14 @@ export default function CowDetails() {
       <button
         onClick={() => navigate(-1)}
         style={{
-          marginBottom: "15px",
+          marginBottom: "18px",
           background: "#2fb365",
           color: "white",
           border: "none",
-          padding: "8px 14px",
+          padding: "8px 16px",
           borderRadius: "6px",
-          cursor: "pointer"
+          cursor: "pointer",
+          fontWeight: "bold"
         }}
       >
         ← Back
@@ -88,27 +85,71 @@ export default function CowDetails() {
       <div
         style={{
           background: "white",
-          padding: "16px",
-          borderRadius: "12px",
-          boxShadow: "0 2px 6px rgba(0,0,0,0.1)",
-          marginBottom: "25px"
+          padding: "20px",
+          borderRadius: "14px",
+          boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
+          marginBottom: "25px",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start"
         }}
       >
 
-        <h2 style={{ marginTop: 0 }}>{cow.cowName}</h2>
+        {/* LEFT SIDE TEXT */}
+        <div>
 
-        <p><b>Owner:</b> {cow.ownerName}</p>
-        <p><b>Gender:</b> {cow.gender}</p>
-        <p><b>Age:</b> {cow.ageYears} years {cow.ageMonths} months</p>
-        <p><b>Milk Production:</b> {cow.milkProduction} L/day</p>
+          <h2 style={{ marginTop: 0, marginBottom: "10px" }}>
+            {cow.cowName}
+          </h2>
 
-        <p><b>Vaccinations Done:</b> {cow.vaccinationsDone}</p>
-        <p><b>Vaccinations Pending:</b> {cow.vaccinationsPending}</p>
+          <p><b>Owner:</b> {cow.ownerName}</p>
+          <p><b>Gender:</b> {cow.gender}</p>
+          <p><b>Age:</b> {cow.ageYears} years {cow.ageMonths} months</p>
+          <p><b>Milk Production:</b> {cow.milkProduction} L/day</p>
+
+          {cow.healthReport && (
+            <p>
+              <b>Health Report:</b>{" "}
+              <a
+                href={`http://localhost:5000/uploads/${cow.healthReport}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{
+                  color: "#2fb365",
+                  fontWeight: "bold",
+                  textDecoration: "none"
+                }}
+              >
+                View Report
+              </a>
+            </p>
+          )}
+
+        </div>
+
+
+        {/* RIGHT SIDE PROFILE IMAGE */}
+        {cow.photo && (
+          <img
+            src={`http://localhost:5000/uploads/${cow.photo}`}
+            alt="Cow"
+            style={{
+              width: "95px",
+              height: "95px",
+              borderRadius: "50%",
+              objectFit: "cover",
+              border: "4px solid #eafaf1",
+              boxShadow: "0 3px 8px rgba(0,0,0,0.15)"
+            }}
+          />
+        )}
 
       </div>
 
+
       {/* Scan History */}
-      <h2 style={{ marginBottom: "10px" }}>Scan History</h2>
+      <h2 style={{ marginBottom: "12px" }}>Scan History</h2>
+
 
       {/* Filters */}
       <div
@@ -119,7 +160,6 @@ export default function CowDetails() {
         }}
       >
 
-        {/* Month Filter */}
         <select
           value={monthFilter}
           onChange={(e) => setMonthFilter(e.target.value)}
@@ -145,7 +185,7 @@ export default function CowDetails() {
           <option value="11">December</option>
         </select>
 
-        {/* Year Filter */}
+
         <select
           value={yearFilter}
           onChange={(e) => setYearFilter(e.target.value)}
@@ -163,6 +203,7 @@ export default function CowDetails() {
         </select>
 
       </div>
+
 
       {/* Scan List */}
       {filteredScans.length === 0 && (

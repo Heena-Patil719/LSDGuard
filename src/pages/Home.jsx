@@ -3,6 +3,7 @@ import { Menu, Bell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ViewAllCows from "./ViewAllCows";
+import HamburgerDrawer from "./HamburgerDrawer";
 
 export default function Home() {
 
@@ -11,6 +12,7 @@ const navigate = useNavigate();
 const [showCows, setShowCows] = useState(false);
 const [cows, setCows] = useState([]);
 const [selectedCow, setSelectedCow] = useState(null);
+const [drawerOpen,setDrawerOpen] = useState(false);
 
 useEffect(() => {
 
@@ -54,7 +56,11 @@ Welcome, {userName}
 
 <div style={styles.headerIcons}>
 <Bell size={20} color="white" />
-<Menu size={24} color="white" />
+<Menu
+size={24}
+color="white"
+onClick={()=>setDrawerOpen(true)}
+/>
 </div>
 
 </div>
@@ -267,6 +273,11 @@ Early detection saves cattle.
 )}
 
 </div>
+<HamburgerDrawer
+open={drawerOpen}
+onClose={()=>setDrawerOpen(false)}
+userName={userName}
+/>
 
 </div>
 
