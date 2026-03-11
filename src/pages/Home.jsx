@@ -88,14 +88,11 @@ const storedUser = localStorage.getItem("user");
   {selectedCow ? (
   <div style={styles.cowInfo}>
 
-{selectedCow.photo && (
-  <img
-    src={`http://localhost:5000/uploads/${selectedCow.photo}`}
-    alt="cow"
-    style={styles.cowImage}
-  />
-)}
-
+<img
+  src={`http://localhost:5000/uploads/${selectedCow.photo || "default.jpg"}`}
+  alt="cow"
+  style={styles.cowImage}
+/>
     <h4 style={{ color: "#111827", marginBottom: "6px" }}>
   {selectedCow.cowName}
 </h4>
@@ -337,9 +334,9 @@ cowInfo: {
 
 cowImage: {
   width: "100%",
-  maxHeight: "180px",
+  maxHeight: "200px",
   objectFit: "cover",
   borderRadius: "12px",
-  marginBottom: "10px",
+  marginBottom: "15px",
 },
 };
