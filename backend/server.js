@@ -1,40 +1,51 @@
 const express = require("express");
-
 const cors = require("cors");
 require("dotenv").config();
+const path = require("path"); // added
 
 const connectDB = require("./db");
 const authRoutes = require("./routes/auth");
 const cowRoutes = require("./routes/cow");
+const scanRoutes = require("./routes/scan");
 
 const app = express();
-app.use("/uploads", express.static("uploads"));
-// Connect DB
+
+/* CONNECT DATABASE */
 connectDB();
 
-// 🔥 Middleware FIRST
+/* MIDDLEWARE */
+
 app.use(cors({
   origin: "http://localhost:5173",
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  credentials: true,
+  credentials: true
 }));
 
 app.use(express.json());
 
-app.use("/uploads", express.static("uploads"));
+/* STATIC FOLDER FOR IMAGES */
 
+app.use("/uploads", express.static(path.join(__dirname, "uploads"))); // added proper static path
 
-// 🔥 Routes AFTER middleware
+/* ROUTES */
+
 app.use("/api/auth", authRoutes);
 app.use("/api/cow", cowRoutes);
+app.use("/api/scan", scanRoutes);
 
-// Root route
+/* KEEPING YOUR ORIGINAL STATIC LINE */
+app.use("/uploads", express.static("uploads"));
+
+/* ROOT ROUTE */
+
 app.get("/", (req, res) => {
   res.send("API is running...");
 });
 
-// Start server
+/* START SERVER */
+
 const PORT = process.env.PORT || 5000;
+
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
 });

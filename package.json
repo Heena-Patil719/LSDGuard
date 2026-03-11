@@ -10,10 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@emailjs/browser": "^4.4.1",
     "bcrypt": "^6.0.0",
     "emailjs-com": "^3.2.0",
     "firebase": "^12.9.0",
     "lucide-react": "^0.563.0",
+    "multer": "^2.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-google-autocomplete": "^2.7.5",

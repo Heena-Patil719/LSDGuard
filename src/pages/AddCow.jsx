@@ -9,6 +9,7 @@ export default function AddCow() {
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [report, setReport] = useState(null);
+
   const [form, setForm] = useState({
     cowName: "",
     dateOfBirth: "",
@@ -18,58 +19,68 @@ export default function AddCow() {
   });
 
   const handleSubmit = async () => {
-  const user = JSON.parse(localStorage.getItem("user"));
 
-  if (!user) {
-    alert("User not logged in");
-    return;
-  }
+    const user = JSON.parse(localStorage.getItem("user"));
 
-  const formData = new FormData();
+    if (!user) {
+      alert("User not logged in");
+      return;
+    }
 
-  formData.append("userId", user._id);
-  formData.append("cowName", form.cowName);
-  formData.append("gender", gender);
-  formData.append(
-    "milkProduction",
-    gender === "Female" ? Number(form.milkProduction) : 0
-  );
-  formData.append("dateOfBirth", form.dateOfBirth);
-  formData.append("vaccinationsDone", form.vaccinationsDone);
-  formData.append("vaccinationsPending", form.vaccinationsPending);
+    // PHOTO VALIDATION
+    if (!photo) {
+      Swal.fire({
+        icon: "warning",
+        title: "Photo Required",
+        text: "Please upload a cow photo before submitting.",
+        confirmButtonColor: "#2fb765",
+      });
+      return;
+    }
 
-  if (photo) {
+    const formData = new FormData();
+
+    formData.append("userId", user._id);
+    formData.append("cowName", form.cowName);
+    formData.append("gender", gender);
+    formData.append(
+      "milkProduction",
+      gender === "Female" ? Number(form.milkProduction) : 0
+    );
+    formData.append("dateOfBirth", form.dateOfBirth);
+    formData.append("vaccinationsDone", form.vaccinationsDone);
+    formData.append("vaccinationsPending", form.vaccinationsPending);
+
     formData.append("photo", photo);
-  }
 
-  if (report) {
-    formData.append("healthReport", report);
-  }
+    if (report) {
+      formData.append("healthReport", report);
+    }
 
-  const response = await fetch("http://localhost:5000/api/cow/add", {
-    method: "POST",
-    body: formData,
-  });
-
-  const data = await response.json();
-
-  if (response.ok) {
-    Swal.fire({
-      icon: "success",
-      title: "Cow Added 🐄",
-      text: "Your cow has been added successfully!",
-      confirmButtonColor: "#2fb765",
-    }).then(() => {
-      navigate("/home");
+    const response = await fetch("http://localhost:5000/api/cow/add", {
+      method: "POST",
+      body: formData,
     });
-  } else {
-    alert(data.message || "Something went wrong");
-  }
-};
 
+    const data = await response.json();
+
+    if (response.ok) {
+      Swal.fire({
+        icon: "success",
+        title: "Cow Added 🐄",
+        text: "Your cow has been added successfully!",
+        confirmButtonColor: "#2fb765",
+      }).then(() => {
+        navigate("/home");
+      });
+    } else {
+      alert(data.message || "Something went wrong");
+    }
+  };
 
   const handlePhotoChange = (e) => {
     const file = e.target.files[0];
+
     if (file) {
       setPhoto(file);
       setPhotoPreview(URL.createObjectURL(file));
@@ -78,6 +89,7 @@ export default function AddCow() {
 
   const handleReportChange = (e) => {
     const file = e.target.files[0];
+
     if (file) {
       setReport(file);
     }
@@ -85,20 +97,24 @@ export default function AddCow() {
 
   return (
     <div style={styles.container}>
+
       {/* HEADER */}
       <div style={styles.header}>
         <span style={styles.back} onClick={() => navigate("/home")}>
           ←
         </span>
+
         <h2 style={styles.headerTitle}>Add Cow Details 🐄</h2>
       </div>
 
       <div style={styles.body}>
+
         {/* PHOTO */}
         <div style={styles.card}>
-          <p style={styles.label}>Cow Photo</p>
+          <p style={styles.label}>Cow Photo *</p>
 
           <div style={styles.photoRow}>
+
             <div style={styles.photoPreview}>
               {photoPreview ? (
                 <img
@@ -120,6 +136,7 @@ export default function AddCow() {
                 onChange={handlePhotoChange}
               />
             </label>
+
           </div>
         </div>
 
@@ -129,19 +146,25 @@ export default function AddCow() {
             placeholder="e.g., Ganga, Laxmi"
             style={styles.input}
             value={form.cowName}
-            onChange={(e) => setForm({ ...form, cowName: e.target.value })}
+            onChange={(e) =>
+              setForm({ ...form, cowName: e.target.value })
+            }
           />
         </div>
 
         {/* GENDER */}
         <div style={styles.card}>
+
           <p style={styles.label}>Gender *</p>
 
           <div style={styles.genderRow}>
+
             <button
               type="button"
               style={
-                gender === "Male" ? styles.genderSelected : styles.genderBtn
+                gender === "Male"
+                  ? styles.genderSelected
+                  : styles.genderBtn
               }
               onClick={() => setGender("Male")}
             >
@@ -152,26 +175,35 @@ export default function AddCow() {
             <button
               type="button"
               style={
-                gender === "Female" ? styles.genderSelected : styles.genderBtn
+                gender === "Female"
+                  ? styles.genderSelected
+                  : styles.genderBtn
               }
               onClick={() => setGender("Female")}
             >
               <span style={styles.genderEmoji}>🐄</span>
               <span style={styles.genderText}>Female</span>
             </button>
+
           </div>
         </div>
 
-        {/* MILK FIELD (ONLY FEMALE) */}
+        {/* MILK FIELD */}
         {gender === "Female" && (
           <div style={styles.card}>
-            <p style={styles.label}>Milk Production (Liters per day) *</p>
+            <p style={styles.label}>
+              Milk Production (Liters per day) *
+            </p>
+
             <input
               type="number"
               style={styles.input}
               value={form.milkProduction}
               onChange={(e) =>
-                setForm({ ...form, milkProduction: e.target.value })
+                setForm({
+                  ...form,
+                  milkProduction: e.target.value,
+                })
               }
             />
           </div>
@@ -180,52 +212,72 @@ export default function AddCow() {
         {/* DOB */}
         <div style={styles.card}>
           <p style={styles.label}>Date of Birth *</p>
+
           <p style={styles.subText}>
             Age will be calculated automatically from date of birth
           </p>
+
           <input
             type="date"
             style={styles.input}
             value={form.dateOfBirth}
-            onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                dateOfBirth: e.target.value,
+              })
+            }
           />
         </div>
 
         {/* VACCINATION DONE */}
         <div style={styles.card}>
-          <p style={styles.label}>Number of Vaccinations Done *</p>
+          <p style={styles.label}>
+            Number of Vaccinations Done *
+          </p>
+
           <input
             type="number"
             min="0"
             style={styles.input}
             value={form.vaccinationsDone}
             onChange={(e) =>
-              setForm({ ...form, vaccinationsDone: e.target.value })
+              setForm({
+                ...form,
+                vaccinationsDone: e.target.value,
+              })
             }
           />
         </div>
 
-        {/* VACCINATION TO BE DONE */}
+        {/* VACCINATION PENDING */}
         <div style={styles.card}>
           <p style={styles.label}>Vaccinations To Be Done *</p>
+
           <input
             type="number"
             min="0"
             style={styles.input}
             value={form.vaccinationsPending}
             onChange={(e) =>
-              setForm({ ...form, vaccinationsPending: e.target.value })
+              setForm({
+                ...form,
+                vaccinationsPending: e.target.value,
+              })
             }
           />
         </div>
 
         {/* HEALTH REPORT */}
         <div style={styles.card}>
-          <p style={styles.label}>Previous Health Report (Optional)</p>
+          <p style={styles.label}>
+            Previous Health Report (Optional)
+          </p>
 
           <label style={styles.uploadBox}>
             <span style={styles.uploadIcon}>⬆</span>
             Upload Past Health Report (PDF/Image)
+
             <input
               type="file"
               accept=".pdf,image/*"
@@ -234,21 +286,30 @@ export default function AddCow() {
             />
           </label>
 
-          {report && <div style={styles.filePreview}>📄 {report.name}</div>}
+          {report && (
+            <div style={styles.filePreview}>
+              📄 {report.name}
+            </div>
+          )}
         </div>
 
-        {/* BUTTON */}
-        <button style={styles.submitBtn} onClick={handleSubmit}>
+        {/* SUBMIT */}
+        <button
+          style={styles.submitBtn}
+          onClick={handleSubmit}
+        >
           ➕ Add Cow 🐄
         </button>
+
       </div>
     </div>
   );
 }
+
 const styles = {
   container: {
     minHeight: "100vh",
-    background: "#f3f4f6",
+    background: "#eafaf1",
     fontFamily: "sans-serif",
   },
 
@@ -353,6 +414,15 @@ const styles = {
     fontSize: "20px",
   },
 
+  genderText: {
+    color: "#000",
+    fontWeight: "600",
+  },
+
+  genderEmoji: {
+    fontSize: "26px",
+  },
+
   submitBtn: {
     width: "100%",
     padding: "16px",
@@ -365,14 +435,6 @@ const styles = {
     cursor: "pointer",
     boxShadow: "0 8px 20px rgba(47,183,101,0.4)",
   },
-  genderText: {
-    color: "#000", // 👈 black text
-    fontWeight: "600",
-  },
-
-  genderEmoji: {
-    fontSize: "26px",
-  },
 
   previewImg: {
     width: "100%",
@@ -381,11 +443,6 @@ const styles = {
     borderRadius: "15px",
   },
 
-  fileName: {
-    marginTop: "10px",
-    fontSize: "13px",
-    color: "#374151",
-  },
   photoPreview: {
     width: "80px",
     height: "80px",
@@ -397,6 +454,7 @@ const styles = {
     fontSize: "30px",
     overflow: "hidden",
   },
+
   uploadBox: {
     padding: "20px",
     borderRadius: "14px",
@@ -407,7 +465,6 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    justifyContent: "center",
     gap: "6px",
   },
 
@@ -423,9 +480,5 @@ const styles = {
     border: "1px solid #e5e7eb",
     fontSize: "13px",
     color: "#374151",
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    wordBreak: "break-all",
   },
 };
