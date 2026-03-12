@@ -49,6 +49,18 @@ return (
 <h2 style={{ margin: 0, color: "white" }}>LSDGuard</h2>
 <p style={{ margin: 0, fontSize: "14px", color: "#e6f5ec" }}>
 Welcome, {userName}
+
+<img
+  src={`http://localhost:5000/uploads/${selectedCow.photo || "default.jpg"}`}
+  alt="cow"
+  style={styles.cowImage}
+/>
+    <h4 style={{ color: "#111827", marginBottom: "6px" }}>
+  {selectedCow.cowName}
+</h4>
+<p style={{ color: "#374151" }}>
+  Age: {selectedCow.ageYears}y {selectedCow.ageMonths}m
+
 </p>
 </div>
 
@@ -334,6 +346,13 @@ headerIcons:{
 display:"flex",
 gap:"15px",
 alignItems:"center"
+},
+cowImage: {
+  width: "100%",
+  maxHeight: "200px",
+  objectFit: "cover",
+  borderRadius: "12px",
+  marginBottom: "15px",
 },
 
 body:{
