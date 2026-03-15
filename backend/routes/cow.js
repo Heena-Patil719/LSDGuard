@@ -4,8 +4,28 @@ const User = require("../models/User");
 const Scan = require("../models/Scan");
 const multer = require("multer");
 const path = require("path");
+const { PythonShell } = require("python-shell");
 
 const router = express.Router();
+
+
+  /* ================= DETECT COW IN IMAGE ================= */
+  const detectCow = (imgPath) => {
+  return new Promise((resolve, reject) => {
+
+    PythonShell.run(
+      "ai/check_cow.py",
+      { args: [imgPath] },
+      (err, results) => {
+
+        if (err) return reject(err);
+
+        resolve(results[0]);
+      }
+    );
+
+  });
+};
 
 /* ================= MULTER CONFIG ================= */
 
@@ -58,6 +78,38 @@ router.post(
       }
 
       const user = await User.findById(userId);
+     const photoFile = req.files?.photo?.[0]?.filename;
+
+if (photoFile) {
+
+  const result = await detectCow(`uploads/${photoFile}`);
+
+  if (result === "NO_COW") {
+
+    return res.status(400).json({
+      message: "Upload cow image only"
+    });
+
+  }
+
+}
+const newCow = new Cow({
+  owner: user._id,
+  cowName,
+  gender,
+  
+          milkProduction: gender === "Female" ? Number(milkProduction) : 0,
+        dateOfBirth: new Date(dateOfBirth),
+        ageYears: years,
+        ageMonths: months,
+        vaccinationsDone: Math.max(0, Number(vaccinationsDone) || 0),
+        vaccinationsPending: Math.max(0, Number(vaccinationsPending) || 0),
+        photo: req.files?.photo ? req.files.photo[0].filename : null,
+        healthReport: req.files?.healthReport
+          ? req.files.healthReport[0].filename
+          : null,
+
+});
 
       if (!user) {
         return res.status(404).json({ message: "User not found" });
@@ -74,22 +126,6 @@ router.post(
         months += 12;
       }
 
-      const newCow = new Cow({
-        owner: user._id,
-        ownerName: user.name,
-        cowName,
-        gender,
-        milkProduction: gender === "Female" ? Number(milkProduction) : 0,
-        dateOfBirth: new Date(dateOfBirth),
-        ageYears: years,
-        ageMonths: months,
-        vaccinationsDone: Math.max(0, Number(vaccinationsDone) || 0),
-        vaccinationsPending: Math.max(0, Number(vaccinationsPending) || 0),
-        photo: req.files?.photo ? req.files.photo[0].filename : null,
-        healthReport: req.files?.healthReport
-          ? req.files.healthReport[0].filename
-          : null,
-      });
 
       await newCow.save();
 
@@ -103,6 +139,25 @@ router.post(
     }
   }
 );
+
+
+/* ================= CHECK IMAGE VALIDITY ================= */
+const checkImage = (imgPath) => {
+  return new Promise((resolve, reject) => {
+
+    PythonShell.run(
+      "ai/check_image.py",
+      { args: [imgPath] },
+      (err, results) => {
+
+        if (err) return reject(err);
+
+        resolve(results[0]); // VALID or INVALID
+      }
+    );
+
+  });
+};
 
 /* ================= GET USER COWS ================= */
 
@@ -182,7 +237,10 @@ router.delete("/:id", async (req, res) => {
     });
 
   }
+ 
 
 });
+
+
 
 module.exports = router;
