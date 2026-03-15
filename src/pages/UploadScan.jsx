@@ -35,7 +35,6 @@ clear:false
 const uploadedCount = Object.values(images).filter(Boolean).length;
 const checklistCompleted = Object.values(checklist).every(Boolean);
 
-/* HANDLE INPUT FILE */
 const handleUpload=(e,part)=>{
 const file=e.target.files[0];
 if(!file) return;
@@ -46,7 +45,6 @@ setImages(prev=>({
 }));
 };
 
-/* HANDLE DRAG FILE */
 const handleDrop=(e,part)=>{
 e.preventDefault();
 const file = e.dataTransfer.files[0];
@@ -169,8 +167,6 @@ onPreview={(img)=>setPreviewImage(img)}
 
 </div>
 
-{/* CHECKLIST */}
-
 <div style={styles.card}>
 
 <h3 style={{marginBottom:14}}>Checklist</h3>
@@ -219,7 +215,7 @@ style={{
 ...styles.uploadBtn,
 background:
 uploadedCount>=3 && checklistCompleted
-? "#2fb765"
+? "var(--primary)"
 : "#d1d5db"
 }}
 disabled={uploadedCount<3 || !checklistCompleted}
@@ -263,8 +259,6 @@ onClick={()=>setPreviewImage(null)}
 );
 
 }
-
-/* UPLOAD TILE */
 
 function UploadTile({
 title,
@@ -313,10 +307,6 @@ onChange={onChange}
 src={URL.createObjectURL(image)}
 alt="preview"
 style={styles.preview}
-onClick={(e)=>{
-e.preventDefault();
-onPreview(URL.createObjectURL(image));
-}}
 />
 
 <button
@@ -354,17 +344,16 @@ Upload or Drag Image
 
 }
 
-/* STYLES */
-
 const styles={
 
 container:{
 maxWidth:"520px",
 margin:"auto",
 padding:"20px",
-background:"#ecfdf5",
+background:"var(--background)",
 minHeight:"100vh",
-fontFamily:"sans-serif"
+fontFamily:"sans-serif",
+color:"var(--text)"
 },
 
 header:{
@@ -376,11 +365,12 @@ marginBottom:"20px"
 
 backBtn:{
 border:"none",
-background:"#e8f5ec",
+background:"var(--card)",
 padding:"8px 12px",
 borderRadius:"8px",
 cursor:"pointer",
-fontSize:"18px"
+fontSize:"18px",
+color:"var(--text)"
 },
 
 list:{
@@ -391,10 +381,9 @@ marginBottom:"20px"
 },
 
 card:{
-background:"#fff",
+background:"var(--card)",
 padding:"16px",
-borderRadius:"14px",
-boxShadow:"0 4px 10px rgba(0,0,0,0.05)"
+borderRadius:"14px"
 },
 
 tileHeader:{
@@ -406,17 +395,17 @@ fontWeight:"600"
 
 optional:{
 fontSize:"12px",
-color:"#6b7280"
+color:"var(--text-secondary)"
 },
 
 uploadBox:{
-border:"2px dashed #d1d5db",
+border:"1.5px solid #ffffff",
 borderRadius:"12px",
-height:"140px",
+height:"150px",
 display:"flex",
 alignItems:"center",
 justifyContent:"center",
-background:"#fafafa",
+background:"#0f172a",
 cursor:"pointer"
 },
 
@@ -425,7 +414,7 @@ display:"flex",
 flexDirection:"column",
 alignItems:"center",
 gap:"6px",
-color:"#6b7280"
+color:"var(--text-secondary)"
 },
 
 plus:{
@@ -459,19 +448,14 @@ border:"none",
 borderRadius:"50%",
 width:"26px",
 height:"26px",
-display:"flex",
-alignItems:"center",
-justifyContent:"center",
 cursor:"pointer"
 },
-
-/* FIXED CHECKBOX ALIGNMENT */
 
 checkRow:{
 display:"grid",
 gridTemplateColumns:"1fr 30px",
 alignItems:"center",
-background:"#f3f4f6",
+background:"var(--input)",
 padding:"12px 16px",
 borderRadius:"10px",
 marginBottom:"10px",
@@ -485,7 +469,7 @@ fontWeight:"500"
 counter:{
 textAlign:"center",
 marginBottom:"12px",
-color:"#6b7280"
+color:"var(--text-secondary)"
 },
 
 uploadBtn:{

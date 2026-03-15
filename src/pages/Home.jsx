@@ -8,6 +8,7 @@ import HamburgerDrawer from "./HamburgerDrawer";
 export default function Home() {
 
 const [userName, setUserName] = useState("");
+const [user, setUser] = useState(null);
 const navigate = useNavigate();
 const [showCows, setShowCows] = useState(false);
 const [cows, setCows] = useState([]);
@@ -20,6 +21,8 @@ const storedUser = localStorage.getItem("user");
 
 if (storedUser) {
 const parsedUser = JSON.parse(storedUser);
+
+setUser(parsedUser);        // added
 setUserName(parsedUser.name);
 
 fetch(`http://localhost:5000/api/cow/user/${parsedUser._id}`)
@@ -38,8 +41,6 @@ return (
 
 <div style={styles.container}>
 
-{/* HEADER */}
-
 <div style={styles.header}>
 
 <div style={styles.headerLeft}>
@@ -53,20 +54,12 @@ return (
 
 <div style={styles.headerIcons}>
 <Bell size={20} color="white" />
-<Menu
-size={24}
-color="white"
-onClick={()=>setDrawerOpen(true)}
-/>
+<Menu size={24} color="white" onClick={()=>setDrawerOpen(true)} />
 </div>
 
 </div>
-
-{/* BODY */}
 
 <div style={styles.body}>
-
-{/* STATS */}
 
 <div style={styles.statsRow}>
 <StatCard title="Total Scans" value="0" />
@@ -74,15 +67,11 @@ onClick={()=>setDrawerOpen(true)}
 <StatCard title="Day Streak" value="0" />
 </div>
 
-{/* HEALTH OVERVIEW */}
-
 <div style={styles.card}>
 
 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 <span style={{ fontSize: "18px" }}>📈</span>
-<h3 style={{ margin: 0, fontSize: "16px" }}>
-Cattle Health Overview
-</h3>
+<h3 style={{ margin: 0, fontSize: "16px" }}>Cattle Health Overview</h3>
 </div>
 
 <select
@@ -105,13 +94,9 @@ setSelectedCow(cow);
 
 </select>
 
-{/* COW PROFILE */}
-
 {selectedCow ? (
 
 <div style={styles.cowProfileCard}>
-
-{/* HEADER */}
 
 <div style={styles.cowHeader}>
 
@@ -139,8 +124,6 @@ style={styles.cowAvatar}
 
 </div>
 
-{/* METRICS */}
-
 <div style={styles.metricRow}>
 
 <div style={styles.metricCard}>
@@ -159,8 +142,6 @@ style={styles.cowAvatar}
 </div>
 
 </div>
-
-{/* INFORMATION */}
 
 <div style={styles.infoSection}>
 
@@ -196,7 +177,7 @@ style={styles.cowAvatar}
 <div style={{
 textAlign: "center",
 marginTop: "20px",
-color: "#41464e"
+color: "var(--text-secondary)"
 }}>
 <div style={{ fontSize: "40px" }}>🐄</div>
 <p>No cow selected. Choose one from dropdown.</p>
@@ -204,21 +185,13 @@ color: "#41464e"
 
 )}
 
-{/* ACTION BUTTONS */}
-
 <div style={styles.cowActions}>
 
-<button
-style={styles.primaryBtn}
-onClick={() => navigate("/add-cow")}
->
+<button style={styles.primaryBtn} onClick={() => navigate("/add-cow")}>
 ➕ Add New Cow
 </button>
 
-<button
-style={styles.secondaryBtn}
-onClick={() => navigate("/cows")}
->
+<button style={styles.secondaryBtn} onClick={() => navigate("/cows")}>
 📋 View All Cows
 </button>
 
@@ -226,14 +199,10 @@ onClick={() => navigate("/cows")}
 
 </div>
 
-{/* WEEKLY ACTIVITY */}
-
 <div style={styles.card}>
 <h3>📈 Weekly Activity</h3>
 <div style={styles.graphPlaceholder}></div>
 </div>
-
-{/* QUICK ACTIONS */}
 
 <div style={styles.quickActions}>
 
@@ -270,18 +239,18 @@ Early detection saves cattle.
 )}
 
 </div>
+
 <HamburgerDrawer
 open={drawerOpen}
 onClose={()=>setDrawerOpen(false)}
 userName={userName}
+user={user}
 />
 
 </div>
 
 );
 }
-
-/* SMALL COMPONENT */
 
 function StatCard({ title, value }) {
 return (
@@ -292,13 +261,12 @@ return (
 );
 }
 
-/* STYLES */
-
 const styles = {
+
 container:{
 height:"100vh",
 overflowY:"auto",
-background:"#f3f5f3",
+background:"var(--background)",
 fontFamily:"sans-serif"
 },
 
@@ -353,7 +321,7 @@ marginBottom:"20px"
 
 statCard:{
 flex:1,
-background:"#ffffff",
+background:"var(--card)",
 padding:"18px",
 borderRadius:"16px",
 textAlign:"center",
@@ -362,12 +330,12 @@ boxShadow:"0 6px 16px rgba(0,0,0,0.05)"
 
 statLabel:{
 fontSize:"13px",
-color:"#6b7280",
+color:"var(--text-secondary)",
 marginTop:"6px"
 },
 
 card:{
-background:"#ffffff",
+background:"var(--card)",
 padding:"24px",
 borderRadius:"20px",
 marginBottom:"20px",
@@ -379,17 +347,17 @@ width:"100%",
 padding:"10px",
 marginTop:"15px",
 borderRadius:"10px",
-background:"#f0f0f0",
+background:"var(--input)",
 border:"1px solid #3c3434",
 fontSize:"14px",
-color:"#000"
+color:"var(--text)"
 },
 
 cowProfileCard:{
 marginTop:"20px",
 padding:"20px",
 borderRadius:"16px",
-background:"#f9fafb"
+background:"var(--card)"
 },
 
 cowHeader:{
@@ -410,12 +378,12 @@ border:"3px solid #2fb765"
 cowTitle:{
 margin:0,
 fontSize:"20px",
-color:"#111827"
+color:"var(--text)"
 },
 
 cowSubtitle:{
 margin:"4px 0",
-color:"#6b7280"
+color:"var(--text-secondary)"
 },
 
 healthBadge:{
@@ -436,7 +404,7 @@ marginBottom:"20px"
 
 metricCard:{
 flex:1,
-background:"white",
+background:"var(--card)",
 padding:"12px",
 borderRadius:"12px",
 textAlign:"center",
@@ -446,16 +414,16 @@ boxShadow:"0 4px 10px rgba(0,0,0,0.05)"
 metricValue:{
 fontSize:"18px",
 fontWeight:"700",
-color:"#111827"
+color:"var(--text)"
 },
 
 metricLabel:{
 fontSize:"12px",
-color:"#6b7280"
+color:"var(--text-secondary)"
 },
 
 infoSection:{
-background:"white",
+background:"var(--card)",
 padding:"15px",
 borderRadius:"12px",
 fontSize:"14px",
@@ -477,8 +445,7 @@ border:"none",
 background:"#2fb765",
 color:"white",
 fontWeight:"600",
-cursor:"pointer",
-boxShadow:"0 4px 10px rgba(47,183,101,0.3)"
+cursor:"pointer"
 },
 
 secondaryBtn:{
@@ -486,7 +453,7 @@ flex:1,
 padding:"12px",
 borderRadius:"12px",
 border:"1px solid #2fb765",
-background:"white",
+background:"var(--card)",
 color:"#2fb765",
 fontWeight:"600",
 cursor:"pointer"
@@ -494,7 +461,7 @@ cursor:"pointer"
 
 graphPlaceholder:{
 height:"120px",
-background:"#eee",
+background:"var(--input)",
 borderRadius:"10px",
 marginTop:"10px"
 },
@@ -522,7 +489,7 @@ color:"white"
 footerText:{
 textAlign:"center",
 marginTop:"20px",
-color:"#888"
+color:"var(--text-secondary)"
 }
 
 };

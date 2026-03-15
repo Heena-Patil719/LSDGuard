@@ -1,116 +1,177 @@
+/* ===== THEME VARIABLES ===== */
+
+:root {
+
+  --bg-main:#222;
+  --phone-bg:#f7f2ea;
+
+  --background:#f3f5f3;
+  --card:#ffffff;
+
+  --text:#1f2937;
+  --text-secondary:#6b7280;
+
+  --primary:#2fb765;
+  --primary-light:#5fd38a;
+
+  --input:#eeeeee;
+
+}
+
+/* ===== DARK MODE ===== */
+
+[data-theme="dark"] {
+
+  --bg-main:#000000;
+  --phone-bg:#121212;
+
+  --background:#0f172a;
+  --card:#1e293b;
+
+  --text:#f1f5f9;
+  --text-secondary:#94a3b8;
+
+  --primary:#22c55e;
+  --primary-light:#4ade80;
+
+  --input:#1e293b;
+
+}
+
+/* ===== GLOBAL APP WRAPPER ===== */
+
+.app-theme{
+background:var(--background);
+color:var(--text);
+min-height:100vh;
+transition:0.3s;
+}
+
+/* ===== GLOBAL ===== */
+
 * {
-  box-sizing: border-box;
+box-sizing: border-box;
 }
 
 body {
-  margin: 0;
-  font-family: system-ui;
+margin: 0;
+font-family: system-ui;
+background: var(--bg-main);
+transition: 0.3s;
 }
+
+/* ===== WRAPPER ===== */
 
 .wrapper {
-  background: #222;
-  height: 100vh;
-  display: flex;
-  justify-content: center;
+background: var(--bg-main);
+min-height: 100vh;
+display: flex;
+justify-content: center;
+align-items: flex-start;
 }
+
+/* ===== PHONE CONTAINER ===== */
 
 .phone {
-  width: 390px;
-  height: 100vh;
-  background: #f7f2ea;
-  text-align: center;
-  padding: 40px 20px;
-  position: relative;
-  overflow: hidden;
+width: 100%;
+max-width: 420px;
+min-height: 100vh;
+margin: auto;
+background: var(--phone-bg);
+text-align: center;
+padding: 40px 20px;
+position: relative;
+overflow: hidden;
 }
+/* ===== SOFT BLOBS ===== */
 
-/* soft blobs */
 .phone::before {
-  content: "";
-  position: absolute;
-  inset: -100px;
-  background:
-    radial-gradient(circle at 30% 25%, #ffffff 0 35%, transparent 36%),
-    radial-gradient(circle at 70% 80%, #ffffff 0 30%, transparent 31%);
-  opacity: .7;
-  z-index: 0;
+content: "";
+position: absolute;
+inset: -100px;
+background:
+radial-gradient(circle at 30% 25%, #ffffff 0 35%, transparent 36%),
+radial-gradient(circle at 70% 80%, #ffffff 0 30%, transparent 31%);
+opacity: .7;
+z-index: 0;
 }
+
 .phone > * {
-  position: relative;
-  z-index: 2;
+position: relative;
+z-index: 2;
 }
 
-
-/* text */
+/* ===== TEXT ===== */
 
 .tiny {
-  font-size: 13px;
-  color: #888;
+font-size: 13px;
+color: var(--text-secondary);
 }
 
 .title {
-  font-size: 48px;
-  font-weight: 900;
-  color: #22c55e;
-  margin: 18px 0 6px;
-  animation: titleFloat 2.5s ease-in-out infinite;
-  font-family:fantasy;
+font-size: 48px;
+font-weight: 900;
+color: var(--primary);
+margin: 18px 0 6px;
+animation: titleFloat 2.5s ease-in-out infinite;
+font-family: fantasy;
 }
 
 .subtitle {
-  font-size: 18px;
-  color: #2c4928;
+font-size: 18px;
+color: var(--text);
 }
 
-/* Cow image */
+/* ===== COW IMAGE ===== */
 
 .cow-img {
-  width: 360px;
-  height: auto;
+width: 360px;
+height: auto;
 
-  position: relative;
-  top: -240px;     /* THIS pulls cow UP under subtitle */
+position: relative;
+top: -240px;
 
-  margin: 0 auto;
-  display: block;
+margin: 0 auto;
+display: block;
 
-  animation: float 2s ease-in-out infinite;
-  z-index: 2;
+animation: float 2s ease-in-out infinite;
+z-index: 2;
 }
 
+/* ===== BUTTON ===== */
 
-/* Button */
 .start {
-  width: 85%;
-  background: #394b31;
-  color: white;
-  border: none;
-  padding: 16px;
-  border-radius: 30px;
-  font-size: 18px;
+width: 85%;
+background: var(--primary);
+color: white;
+border: none;
+padding: 16px;
+border-radius: 30px;
+font-size: 18px;
 
-  position: absolute;
-  bottom: 75px;
-  left: 50%;
-  transform: translateX(-50%);
+position: absolute;
+bottom: 75px;
+left: 50%;
+transform: translateX(-50%);
 
-  z-index: 5;
+z-index: 5;
 }
 
-
+/* ===== ANIMATIONS ===== */
 
 @keyframes float {
-  0%,100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+0%,100% { transform: translateY(0); }
+50% { transform: translateY(-10px); }
 }
+
 .tiny,
 .title,
 .subtitle {
-  position: relative;
-  z-index: 3;
+position: relative;
+z-index: 3;
 }
 
 @keyframes titleFloat {
-  0%,100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+0%,100% { transform: translateY(0); }
+50% { transform: translateY(-6px); }
 }

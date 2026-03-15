@@ -46,6 +46,11 @@ const userSchema = new mongoose.Schema(
     otpExpiry: {
       type: Date,
     },
+    profileImage:{
+      type:String,
+      default:null
+    }
+
   },
   {
     timestamps: true,

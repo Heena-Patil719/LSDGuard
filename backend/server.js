@@ -7,6 +7,7 @@ const connectDB = require("./db");
 const authRoutes = require("./routes/auth");
 const cowRoutes = require("./routes/cow");
 const scanRoutes = require("./routes/scan");
+const userRoutes = require("./routes/user");
 
 const app = express();
 
@@ -32,9 +33,11 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads"))); // added p
 app.use("/api/auth", authRoutes);
 app.use("/api/cow", cowRoutes);
 app.use("/api/scan", scanRoutes);
+app.use("/api/user", userRoutes);
 
 /* KEEPING YOUR ORIGINAL STATIC LINE */
 app.use("/uploads", express.static("uploads"));
+
 
 /* ROOT ROUTE */
 

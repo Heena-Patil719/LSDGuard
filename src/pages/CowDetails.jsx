@@ -32,8 +32,31 @@ export default function CowDetails() {
     }
   };
 
+  const handleDeleteScan = async (scanId) => {
+
+    const confirmDelete = window.confirm("Delete this scan?");
+    if (!confirmDelete) return;
+
+    try {
+
+      await fetch(`http://localhost:5000/api/scan/${scanId}`, {
+        method: "DELETE"
+      });
+
+      setScans(prev => prev.filter(scan => scan._id !== scanId));
+
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+
+  };
+
   if (!cow) {
-    return <h2 style={{ padding: "20px" }}>Loading cow details...</h2>;
+    return (
+      <h2 style={{ padding: "20px", color: "var(--text)" }}>
+        Loading cow details...
+      </h2>
+    );
   }
 
   const filteredScans = scans.filter((scan) => {
@@ -59,8 +82,9 @@ export default function CowDetails() {
         padding: "20px",
         maxWidth: "520px",
         margin: "auto",
-        backgroundColor: "#eafaf1",
-        minHeight: "100vh"
+        backgroundColor: "var(--background)",
+        minHeight: "100vh",
+        color: "var(--text)"
       }}
     >
 
@@ -69,7 +93,7 @@ export default function CowDetails() {
         onClick={() => navigate(-1)}
         style={{
           marginBottom: "18px",
-          background: "#2fb365",
+          background: "var(--primary)",
           color: "white",
           border: "none",
           padding: "8px 16px",
@@ -81,10 +105,11 @@ export default function CowDetails() {
         ← Back
       </button>
 
+
       {/* Cow Profile */}
       <div
         style={{
-          background: "white",
+          background: "var(--card)",
           padding: "20px",
           borderRadius: "14px",
           boxShadow: "0 4px 10px rgba(0,0,0,0.08)",
@@ -95,7 +120,6 @@ export default function CowDetails() {
         }}
       >
 
-        {/* LEFT SIDE TEXT */}
         <div>
 
           <h2 style={{ marginTop: 0, marginBottom: "10px" }}>
@@ -115,7 +139,7 @@ export default function CowDetails() {
                 target="_blank"
                 rel="noreferrer"
                 style={{
-                  color: "#2fb365",
+                  color: "var(--primary)",
                   fontWeight: "bold",
                   textDecoration: "none"
                 }}
@@ -128,7 +152,7 @@ export default function CowDetails() {
         </div>
 
 
-        {/* RIGHT SIDE PROFILE IMAGE */}
+        {/* Cow Image */}
         {cow.photo && (
           <img
             src={`http://localhost:5000/uploads/${cow.photo}`}
@@ -138,7 +162,7 @@ export default function CowDetails() {
               height: "95px",
               borderRadius: "50%",
               objectFit: "cover",
-              border: "4px solid #eafaf1",
+              border: "4px solid var(--input)",
               boxShadow: "0 3px 8px rgba(0,0,0,0.15)"
             }}
           />
@@ -167,7 +191,9 @@ export default function CowDetails() {
             flex: 1,
             padding: "6px",
             borderRadius: "6px",
-            border: "1px solid #ccc"
+            border: "1px solid var(--input)",
+            background: "var(--card)",
+            color: "var(--text)"
           }}
         >
           <option value="all">Month</option>
@@ -193,7 +219,9 @@ export default function CowDetails() {
             flex: 1,
             padding: "6px",
             borderRadius: "6px",
-            border: "1px solid #ccc"
+            border: "1px solid var(--input)",
+            background: "var(--card)",
+            color: "var(--text)"
           }}
         >
           <option value="all">Year</option>
@@ -207,7 +235,7 @@ export default function CowDetails() {
 
       {/* Scan List */}
       {filteredScans.length === 0 && (
-        <p>No scans available</p>
+        <p style={{ color: "var(--text-secondary)" }}>No scans available</p>
       )}
 
       {filteredScans.map((scan) => (
@@ -215,7 +243,7 @@ export default function CowDetails() {
         <div
           key={scan._id}
           style={{
-            background: "white",
+            background: "var(--card)",
             padding: "12px",
             borderRadius: "10px",
             boxShadow: "0 2px 5px rgba(0,0,0,0.08)",
@@ -223,7 +251,10 @@ export default function CowDetails() {
           }}
         >
 
-          <ScanCard scan={scan} />
+          <ScanCard
+            scan={scan}
+            onDelete={handleDeleteScan}
+          />
 
         </div>
 
