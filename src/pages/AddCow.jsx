@@ -308,10 +308,10 @@ export default function AddCow() {
 
 const styles = {
   container: {
-    minHeight: "100vh",
-    background: "#eafaf1",
-    fontFamily: "sans-serif",
-  },
+  minHeight: "100vh",
+  background: "var(--background)",
+  fontFamily: "sans-serif",
+},
 
   header: {
     background: "#2fb765",
@@ -337,24 +337,24 @@ const styles = {
   },
 
   card: {
-    background: "white",
-    padding: "20px",
-    borderRadius: "18px",
-    marginBottom: "18px",
-    boxShadow: "0 8px 20px rgba(0,0,0,0.05)",
-  },
+  background: "var(--card)",
+  padding: "20px",
+  borderRadius: "18px",
+  marginBottom: "18px",
+  boxShadow: "0 8px 20px rgba(0,0,0,0.05)",
+},
 
-  label: {
-    fontWeight: "600",
-    marginBottom: "10px",
-    color: "#111827",
-  },
+label: {
+  fontWeight: "600",
+  marginBottom: "10px",
+  color: "var(--text)",
+},
 
-  subText: {
-    fontSize: "12px",
-    color: "#6b7280",
-    marginBottom: "10px",
-  },
+subText: {
+  fontSize: "12px",
+  color: "var(--text-secondary)",
+  marginBottom: "10px",
+},
 
   input: {
     width: "100%",
