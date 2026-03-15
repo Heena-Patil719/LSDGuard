@@ -1,47 +1,84 @@
 import { useState } from "react";
 
-export default function ScanCard({ scan }) {
+export default function ScanCard({ scan, onDelete }) {
 
   const [selectedImage, setSelectedImage] = useState(null);
 
-const images = [
-  { src: scan.sideImage || scan.side, label: "Side" },
-  { src: scan.neckImage || scan.neck, label: "Neck" },
-  { src: scan.backImage || scan.back, label: "Back" },
-  { src: scan.legsImage || scan.legs, label: "Legs" },
-  { src: scan.underImage || scan.under, label: "Under Belly" }
-].filter(img => img.src);
+  const images = [
+    { src: scan.sideImage || scan.side, label: "Side" },
+    { src: scan.neckImage || scan.neck, label: "Neck" },
+    { src: scan.backImage || scan.back, label: "Back" },
+    { src: scan.legsImage || scan.legs, label: "Legs" },
+    { src: scan.underImage || scan.under, label: "Under Belly" }
+  ].filter(img => img.src);
 
   return (
 
     <div
       style={{
-        border: "1px solid #ddd",
-        padding: "12px",
-        marginBottom: "12px",
-        borderRadius: "10px",
-        background: "#fafafa"
+        border: "1px solid rgba(255,255,255,0.05)",
+        padding: "14px",
+        marginBottom: "14px",
+        borderRadius: "14px",
+        background: "#1e293b",
+        color: "white",
+        boxShadow: "0 4px 12px rgba(0,0,0,0.25)"
       }}
     >
 
-      {/* DATE + TIME FIRST */}
+      {/* DATE + TIME + DELETE */}
+
       <div
         style={{
           display: "flex",
-          gap: "20px",
-          marginBottom: "10px",
-          fontWeight: "500"
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "12px"
         }}
       >
-        <span>
-          📅 {new Date(scan.createdAt).toLocaleDateString()}
-        </span>
 
-        <span>
-          🕒 {new Date(scan.createdAt).toLocaleTimeString()}
-        </span>
+        <div
+          style={{
+            display: "flex",
+            gap: "20px",
+            fontWeight: "500",
+            color: "#cbd5f5"
+          }}
+        >
+          <span>
+            📅 {new Date(scan.createdAt).toLocaleDateString()}
+          </span>
+
+          <span>
+            🕒 {new Date(scan.createdAt).toLocaleTimeString()}
+          </span>
+        </div>
+
+        {/* DELETE BUTTON */}
+
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDelete(scan._id);
+          }}
+          style={{
+            border: "none",
+            background: "#fee2e2",
+            color: "#dc2626",
+            borderRadius: "8px",
+            padding: "6px 10px",
+            cursor: "pointer",
+            fontSize: "16px",
+            fontWeight: "bold"
+          }}
+        >
+          🗑
+        </button>
+
       </div>
 
+
+      {/* IMAGES */}
 
       {images.length > 0 ? (
 
@@ -49,7 +86,7 @@ const images = [
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(3, 1fr)",
-            gap: "10px"
+            gap: "12px"
           }}
         >
 
@@ -65,7 +102,7 @@ const images = [
                   height: "80px",
                   objectFit: "cover",
                   borderRadius: "8px",
-                  border: "1px solid #ddd",
+                  border: "1px solid #334155",
                   cursor: "pointer"
                 }}
                 onClick={() =>
@@ -77,9 +114,10 @@ const images = [
 
               <p
                 style={{
-                  marginTop: "5px",
+                  marginTop: "6px",
                   fontWeight: "600",
-                  fontSize: "13px"
+                  fontSize: "13px",
+                  color: "#cbd5e1"
                 }}
               >
                 {img.label}
@@ -93,9 +131,10 @@ const images = [
 
       ) : (
 
-        <p>No images available</p>
+        <p style={{ color: "#94a3b8" }}>No images available</p>
 
       )}
+
 
       {/* FULL IMAGE VIEWER */}
 
@@ -109,7 +148,7 @@ const images = [
             left: 0,
             width: "100%",
             height: "100%",
-            background: "rgba(0,0,0,0.85)",
+            background: "rgba(0,0,0,0.9)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -123,8 +162,8 @@ const images = [
             style={{
               maxWidth: "90%",
               maxHeight: "90%",
-              borderRadius: "10px",
-              boxShadow: "0 0 20px #000"
+              borderRadius: "12px",
+              boxShadow: "0 0 30px rgba(0,0,0,0.8)"
             }}
           />
 

@@ -1,9 +1,17 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 
-export default function HamburgerDrawer({ open, onClose, userName }) {
+export default function HamburgerDrawer({ open, onClose, userName, user }) {
 
 const navigate = useNavigate();
+const [showThemeModal,setShowThemeModal] = useState(false);
+
+const changeTheme = (mode)=>{
+document.body.setAttribute("data-theme",mode);
+localStorage.setItem("theme",mode);
+setShowThemeModal(false);
+};
 
 if (!open) return null;
 
@@ -20,16 +28,36 @@ return (
 
 {/* PROFILE */}
 
-<div style={styles.profileSection} onClick={()=>navigate("/profile")}>
+<div style={styles.profileSection} onClick={()=>navigate("/edit-profile")}>
 
-<div style={styles.avatar}>👨‍🌾</div>
+<div style={styles.avatar}>
 
-<div style={{flex:1}}>
-<div style={{fontWeight:"600"}}>{userName}</div>
-<div style={{fontSize:"12px",color:"#666"}}>Farmer Profile</div>
+{user?.profileImage ? (
+
+<img
+src={`http://localhost:5000/uploads/${user.profileImage}`}
+alt="profile"
+style={styles.avatarImg}
+/>
+
+) : (
+
+"👨‍🌾"
+
+)}
+
 </div>
 
-<div>✏</div>
+<div style={{flex:1}}>
+<div style={{fontWeight:"600", color:"var(--text)"}}>
+{userName}
+</div>
+<div style={{fontSize:"12px",color:"var(--text-secondary)"}}>
+Farmer Profile
+</div>
+</div>
+
+<div style={{color:"var(--text)",cursor:"pointer"}}>✏</div>
 
 </div>
 
@@ -41,12 +69,9 @@ return (
 💉 Vaccination Tracker
 </div>
 
-
-
 <div style={styles.item} onClick={()=>navigate("/disease-info")}>
 🦠 Disease Information
 </div>
-
 
 <div style={styles.item} onClick={()=>navigate("/notifications")}>
 🔔 Notifications
@@ -56,7 +81,10 @@ return (
 
 <div style={styles.sectionTitle}>Settings</div>
 
-<div style={styles.item}>🎨 Appearance</div>
+<div style={styles.item} onClick={()=>setShowThemeModal(true)}>
+🎨 Appearance
+</div>
+
 <div style={styles.item}>🌐 Language</div>
 <div style={styles.item}>🔐 Privacy & Data</div>
 
@@ -75,6 +103,46 @@ return (
 </div>
 
 </div>
+
+
+{/* THEME MODAL */}
+
+{showThemeModal && (
+
+<div style={styles.modalOverlay}>
+
+<div style={styles.modal}>
+
+<h3 style={{marginBottom:"20px",color:"var(--text)"}}>
+Select Theme
+</h3>
+
+<button
+style={styles.themeBtn}
+onClick={()=>changeTheme("light")}
+>
+☀ Light Theme
+</button>
+
+<button
+style={styles.themeBtn}
+onClick={()=>changeTheme("dark")}
+>
+🌙 Dark Theme
+</button>
+
+<button
+style={styles.cancelBtn}
+onClick={()=>setShowThemeModal(false)}
+>
+Cancel
+</button>
+
+</div>
+
+</div>
+
+)}
 
 </div>
 
@@ -97,8 +165,9 @@ zIndex:1000
 drawer:{
 width:"260px",
 height:"100%",
-background:"white",
-padding:"20px"
+background:"var(--card)",
+padding:"20px",
+color:"var(--text)"
 },
 
 profileSection:{
@@ -117,7 +186,14 @@ background:"#2fb765",
 display:"flex",
 alignItems:"center",
 justifyContent:"center",
-color:"white"
+color:"white",
+overflow:"hidden"
+},
+
+avatarImg:{
+width:"100%",
+height:"100%",
+objectFit:"cover"
 },
 
 sectionTitle:{
@@ -125,18 +201,63 @@ marginTop:"10px",
 marginBottom:"5px",
 fontWeight:"600",
 fontSize:"13px",
-color:"#666"
+color:"var(--text-secondary)"
 },
 
 item:{
 padding:"8px 0",
 cursor:"pointer",
-fontSize:"14px"
+fontSize:"14px",
+color:"var(--text)"
 },
 
 logout:{
 marginTop:"20px",
 color:"red",
+cursor:"pointer"
+},
+
+/* THEME MODAL */
+
+modalOverlay:{
+position:"fixed",
+top:0,
+left:0,
+width:"100%",
+height:"100%",
+background:"rgba(0,0,0,0.5)",
+display:"flex",
+justifyContent:"center",
+alignItems:"center",
+zIndex:2000
+},
+
+modal:{
+background:"var(--card)",
+padding:"25px",
+borderRadius:"16px",
+width:"260px",
+textAlign:"center"
+},
+
+themeBtn:{
+width:"100%",
+padding:"12px",
+marginBottom:"10px",
+border:"none",
+borderRadius:"10px",
+background:"#2fb765",
+color:"white",
+fontWeight:"600",
+cursor:"pointer"
+},
+
+cancelBtn:{
+width:"100%",
+padding:"10px",
+border:"none",
+borderRadius:"10px",
+background:"#ccc",
 cursor:"pointer"
 }
 

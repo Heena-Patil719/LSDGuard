@@ -21,6 +21,7 @@ if (typeof document !== "undefined") {
 export default function ViewAllCows({ onClose }) {
   const [cows, setCows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem("user"));
@@ -62,20 +63,19 @@ export default function ViewAllCows({ onClose }) {
           <div style={styles.list}>
             {cows.map((cow) => (
               <div key={cow._id} style={styles.card}>
-              <div style={styles.avatar}>
-  {cow.photo ? (
-    <img
-      src={`http://localhost:5000/uploads/${cow.photo}`}
-      alt="cow"
-      style={styles.avatarImg}
-    />
-  ) : cow.gender === "Female" ? (
-    "🐄"
-  ) : (
-    "🐃"
-  )}
-</div>
-
+                <div style={styles.avatar}>
+                  {cow.photo ? (
+                    <img
+                      src={`http://localhost:5000/uploads/${cow.photo}`}
+                      alt="cow"
+                      style={styles.avatarImg}
+                    />
+                  ) : cow.gender === "Female" ? (
+                    "🐄"
+                  ) : (
+                    "🐃"
+                  )}
+                </div>
 
                 <div style={{ flex: 1 }}>
                   <div style={styles.cowName}>{cow.cowName}</div>
@@ -114,13 +114,14 @@ const styles = {
   popup: {
     width: "380px",
     maxHeight: "80vh",
-    background: "white",
+    background: "var(--card)",
     borderRadius: "20px",
     padding: "20px",
     boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
     display: "flex",
     animation: "slideUp 0.3s ease",
     flexDirection: "column",
+    color: "var(--text)"
   },
 
   header: {
@@ -134,16 +135,17 @@ const styles = {
     margin: 0,
     fontSize: "20px",
     fontWeight: "700",
-    color: "#111827",
+    color: "var(--text)",
   },
 
   closeBtn: {
-    background: "#f3f4f6",
+    background: "var(--input)",
     border: "none",
     borderRadius: "10px",
     padding: "6px 10px",
     cursor: "pointer",
     fontSize: "14px",
+    color: "var(--text)"
   },
 
   list: {
@@ -155,7 +157,7 @@ const styles = {
     alignItems: "center",
     padding: "14px",
     borderRadius: "16px",
-    background: "#f9fafb",
+    background: "var(--card)",
     marginBottom: "12px",
     boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
     transition: "0.2s",
@@ -176,13 +178,13 @@ const styles = {
   cowName: {
     fontSize: "16px",
     fontWeight: "700",
-    color: "#111827",
+    color: "var(--text)",
     marginBottom: "4px",
   },
 
   infoRow: {
     fontSize: "13px",
-    color: "#6b7280",
+    color: "var(--text-secondary)",
     display: "flex",
     gap: "15px",
   },
@@ -206,11 +208,11 @@ const styles = {
   centerText: {
     textAlign: "center",
   },
-  avatarImg: {
-  width: "100%",
-  height: "100%",
-  objectFit: "cover",
-  borderRadius: "15px",
-},
 
+  avatarImg: {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+    borderRadius: "15px",
+  },
 };

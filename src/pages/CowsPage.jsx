@@ -38,7 +38,6 @@ export default function CowsPage() {
     e.stopPropagation();
 
     const confirm = window.confirm("Are you sure you want to delete this cow?");
-
     if (!confirm) return;
 
     try {
@@ -65,178 +64,200 @@ export default function CowsPage() {
   style={{
     width: "100%",
     minHeight: "100vh",
-    padding: "24px",
-    boxSizing: "border-box",
-    backgroundColor: "#eafaf1"
+    backgroundColor: "var(--background)",
+    color: "var(--text)",
+    boxSizing: "border-box"
   }}
 >
 
-      {/* Header */}
-      <div
-        style={{
-          width: "100%",
-          background: "linear-gradient(135deg,#2fb365,#28a45c)",
-          padding: "22px",
-          borderRadius: "16px",
-          color: "white",
-          marginBottom: "20px",
-          boxShadow: "0 6px 14px rgba(0,0,0,0.15)"
-        }}
-      >
+{/* HEADER */}
 
-        {/* Back Arrow */}
-        <div
-          onClick={() => navigate(-1)}
-          style={{
-            fontSize: "20px",
-            cursor: "pointer",
-            marginBottom: "10px"
-          }}
-        >
-          ←
-        </div>
+<div
+  style={{
+    width: "100%",
+    background: "linear-gradient(135deg,var(--primary),var(--primary-light))",
+    padding: "22px",
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    color: "white",
+    boxShadow: "0 6px 20px rgba(0,0,0,0.15)"
+  }}
+>
 
-        <h2 style={{ margin: 0 }}>🐄 My Cows</h2>
+<button
+  onClick={() => navigate(-1)}
+  style={{
+    background: "rgba(255,255,255,0.2)",
+    border: "none",
+    color: "white",
+    padding: "6px 10px",
+    borderRadius: "8px",
+    fontSize: "16px",
+    cursor: "pointer"
+  }}
+>
+←
+</button>
 
-        <p style={{ margin: "6px 0 0 0", fontSize: "15px", opacity: 0.9 }}>
-          Manage your cattle
-        </p>
+<div>
+<h2 style={{ margin: 0 }}>🐄 My Cows</h2>
+<p style={{ margin: 0, fontSize: "13px", opacity: 0.9 }}>
+Manage your cattle
+</p>
+</div>
 
-      </div>
-
-
-      {/* Count Section */}
-      <div
-        style={{
-          display: "flex",
-          gap: "20px",
-          marginBottom: "18px",
-          fontSize: "16px",
-          fontWeight: "500"
-        }}
-      >
-        <span>Total: {totalCows}</span>
-        <span>Male: {maleCount}</span>
-        <span>Female: {femaleCount}</span>
-      </div>
+</div>
 
 
-      {/* Filter */}
-      <div style={{ marginBottom: "22px" }}>
+{/* CONTENT */}
 
-        <select
-          value={genderFilter}
-          onChange={(e) => setGenderFilter(e.target.value)}
-          style={{
-            padding: "8px 12px",
-            borderRadius: "8px",
-            border: "1px solid #ccc",
-            fontSize: "14px"
-          }}
-        >
-          <option value="all">All Cows</option>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-        </select>
+<div style={{ padding: "24px" }}>
 
-      </div>
+{/* Counts */}
 
-
-      {/* Cow Cards */}
-      {filteredCows.map((cow) => (
-
-        <div
-          key={cow._id}
-          onClick={() => navigate(`/cow/${cow._id}`)}
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "18px",
-            padding: "20px",
-            marginBottom: "18px",
-            borderRadius: "18px",
-            background: "#f7f9fa",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
-            cursor: "pointer"
-          }}
-        >
-
-          {/* Cow Image */}
-          <div
-            style={{
-              width: "80px",
-              height: "80px",
-              borderRadius: "50%",
-              overflow: "hidden",
-              background: "#eee",
-              flexShrink: 0
-            }}
-          >
-
-            {cow.photo ? (
-
-              <img
-                src={`http://localhost:5000/uploads/${encodeURIComponent(cow.photo)}`}
-                alt={cow.cowName}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover"
-                }}
-              />
-
-            ) : "🐄"}
-
-          </div>
+<div
+style={{
+display: "flex",
+gap: "20px",
+marginBottom: "18px",
+fontSize: "16px",
+fontWeight: "500"
+}}
+>
+<span>Total: {totalCows}</span>
+<span>Male: {maleCount}</span>
+<span>Female: {femaleCount}</span>
+</div>
 
 
-          {/* Cow Info */}
-          <div style={{ flex: 1 }}>
+{/* Filter */}
 
-            <h3 style={{ margin: 0, fontSize: "20px" }}>
-              {cow.cowName}
-            </h3>
+<div style={{ marginBottom: "22px" }}>
 
-            <p style={{ margin: "6px 0", fontSize: "15px" }}>
-              {cow.gender}
-            </p>
+<select
+value={genderFilter}
+onChange={(e) => setGenderFilter(e.target.value)}
+style={{
+padding: "8px 12px",
+borderRadius: "8px",
+border: "1px solid var(--input)",
+fontSize: "14px",
+background: "var(--card)",
+color: "var(--text)"
+}}
+>
+<option value="all">All Cows</option>
+<option value="Male">Male</option>
+<option value="Female">Female</option>
+</select>
 
-            <p style={{ margin: 0, fontSize: "15px" }}>
-              {cow.ageYears}y {cow.ageMonths}m
-            </p>
-
-          </div>
+</div>
 
 
-          {/* Right Side */}
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+{/* Cow Cards */}
 
-            <button
-              onClick={(e) => handleDelete(cow._id, e)}
-              style={{
-                border: "none",
-                background: "#fde4e4",
-                color: "#dc2626",
-                borderRadius: "10px",
-                padding: "7px 10px",
-                cursor: "pointer",
-                fontSize: "16px"
-              }}
-            >
-              🗑
-            </button>
+{filteredCows.map((cow) => (
 
-            <div style={{ fontSize: "22px", color: "#777" }}>›</div>
+<div
+key={cow._id}
+onClick={() => navigate(`/cow/${cow._id}`)}
+style={{
+width: "100%",
+display: "flex",
+alignItems: "center",
+justifyContent: "space-between",
+gap: "18px",
+padding: "20px",
+marginBottom: "18px",
+borderRadius: "18px",
+background: "var(--card)",
+boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+cursor: "pointer"
+}}
+>
 
-          </div>
+{/* Cow Image */}
 
-        </div>
+<div
+style={{
+width: "80px",
+height: "80px",
+borderRadius: "50%",
+overflow: "hidden",
+background: "var(--input)",
+flexShrink: 0
+}}
+>
 
-      ))}
+{cow.photo ? (
 
-    </div>
+<img
+src={`http://localhost:5000/uploads/${encodeURIComponent(cow.photo)}`}
+alt={cow.cowName}
+style={{
+width: "100%",
+height: "100%",
+objectFit: "cover"
+}}
+/>
+
+) : "🐄"}
+
+</div>
+
+
+{/* Cow Info */}
+
+<div style={{ flex: 1 }}>
+
+<h3 style={{ margin: 0, fontSize: "20px" }}>
+{cow.cowName}
+</h3>
+
+<p style={{ margin: "6px 0", fontSize: "15px", color: "var(--text-secondary)" }}>
+{cow.gender}
+</p>
+
+<p style={{ margin: 0, fontSize: "15px", color: "var(--text-secondary)" }}>
+{cow.ageYears}y {cow.ageMonths}m
+</p>
+
+</div>
+
+
+{/* Right Side */}
+
+<div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+
+<button
+onClick={(e) => handleDelete(cow._id, e)}
+style={{
+border: "none",
+background: "#fde4e4",
+color: "#dc2626",
+borderRadius: "10px",
+padding: "7px 10px",
+cursor: "pointer",
+fontSize: "16px"
+}}
+>
+🗑
+</button>
+
+<div style={{ fontSize: "22px", color: "var(--text-secondary)" }}>
+›
+</div>
+
+</div>
+
+</div>
+
+))}
+
+</div>
+
+</div>
 
   );
 
