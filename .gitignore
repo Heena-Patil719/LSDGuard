@@ -23,3 +23,13 @@ dist-ssr
 *.sln
 *.h5
 *.sw?
+
+
+# ML Models
+*.pt
+*.pkl
+model/
+
+# Uploads / dataset
+uploads/
+data/
