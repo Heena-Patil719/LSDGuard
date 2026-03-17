@@ -33,3 +33,5 @@ model/
 # Uploads / dataset
 uploads/
 data/
+
+backend/.torch/
