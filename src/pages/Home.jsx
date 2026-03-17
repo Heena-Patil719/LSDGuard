@@ -2,10 +2,12 @@ import React, { useEffect, useState } from "react";
 import {
   Activity,
   AlertCircle,
-  ArrowRight,
   Bell,
+  Eye,
+  List,
   Menu,
   Milk,
+  Plus,
   ScanLine,
   ShieldCheck,
   Sparkles,
@@ -14,6 +16,8 @@ import {
 import { useNavigate } from "react-router-dom";
 import HamburgerDrawer from "./HamburgerDrawer";
 import { useLanguage } from "../context/useLanguage";
+import { useRef } from "react";
+import { getCowScans } from "../services/api";
 
 export default function Home({ setTheme }) {
   const reminderIntervalMs = 12 * 60 * 60 * 1000;
@@ -23,6 +27,9 @@ export default function Home({ setTheme }) {
   const [user] = useState(parsedUser);
   const [cows, setCows] = useState([]);
   const [selectedCow, setSelectedCow] = useState(null);
+  const [selectedCowScans, setSelectedCowScans] = useState([]);
+  const [activeWeeklyDay, setActiveWeeklyDay] = useState(null);
+  const [showCowSelector, setShowCowSelector] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showNotificationSheet, setShowNotificationSheet] = useState(false);
   // Filter: "all" | "pending" | "upcoming"
@@ -31,6 +38,7 @@ export default function Home({ setTheme }) {
   const formatCowName = (name) => translateCowName(name);
 
   const navigate = useNavigate();
+  const notifRef = useRef(null);
 
   useEffect(() => {
     if (parsedUser?._id) {
@@ -40,13 +48,40 @@ export default function Home({ setTheme }) {
           const allCows = Array.isArray(data) ? data : [];
           setCows(allCows);
           setSelectedCow(null);
+          setShowCowSelector(false);
         })
         .catch(() => {
           setCows([]);
           setSelectedCow(null);
+          setShowCowSelector(false);
         });
     }
   }, [parsedUser?._id]);
+
+  useEffect(() => {
+    if (!selectedCow?._id) {
+      setSelectedCowScans([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    getCowScans(selectedCow._id)
+      .then((data) => {
+        if (!cancelled) {
+          setSelectedCowScans(Array.isArray(data) ? data : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSelectedCowScans([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCow?._id]);
 
   const totalCows = cows.length;
   const vaccinatedCount = cows.reduce(
@@ -58,8 +93,25 @@ export default function Home({ setTheme }) {
     0,
   );
   const femaleCows = cows.filter((cow) => cow.gender === "Female").length;
-  const weeklyScans = selectedCow ? 1 : 0;
+  const weeklyScans = selectedCow
+    ? selectedCowScans.filter((scan) => isWithinLastDays(scan?.createdAt, 7)).length
+    : 0;
   const healthScore = Math.max(72, Math.min(96, 82 + totalCows * 2));
+  const selectedCowWeeklyActivity = selectedCow
+    ? buildWeeklyActivity(selectedCow, selectedCowScans)
+    : [];
+  const highlightedWeeklyDay =
+    selectedCowWeeklyActivity[activeWeeklyDay ?? (selectedCowWeeklyActivity.length - 1)] || null;
+  const latestWeeklyScore = selectedCowWeeklyActivity.at(-1)?.value ?? null;
+
+  useEffect(() => {
+    if (!selectedCowWeeklyActivity.length) {
+      setActiveWeeklyDay(null);
+      return;
+    }
+
+    setActiveWeeklyDay(selectedCowWeeklyActivity.length - 1);
+  }, [selectedCow?._id, selectedCowWeeklyActivity.length]);
 
   // ─── UPDATED: build notifications with pending/upcoming classification ───────
   // Only include cows where vaccinationsPending > 0 OR upcomingVaccinationDate exists
@@ -178,6 +230,12 @@ export default function Home({ setTheme }) {
     }
   }, [vaccinationNotifications, reminderIntervalMs]);
 
+  useEffect(() => {
+    if (showNotificationSheet && notifRef.current) {
+      notifRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [showNotificationSheet]);
+
   const handleBellOpen = () => {
     const now = Date.now();
     vaccinationNotifications.forEach((notification) => {
@@ -290,21 +348,58 @@ export default function Home({ setTheme }) {
             <Activity size={18} color="#2f855a" />
           </div>
 
-          <select
-            style={styles.dropdown}
-            value={selectedCow?._id || ""}
-            onChange={(e) => {
-              const cow = cows.find((item) => item._id === e.target.value);
-              setSelectedCow(cow || null);
-            }}
-          >
-            <option value="">{t("home.selectCow")}</option>
-            {cows.map((cow) => (
-              <option key={cow._id} value={cow._id}>
-                {formatCowName(cow.cowName)}
-              </option>
-            ))}
-          </select>
+          <div style={styles.actionRow}>
+            <button style={styles.primaryBtn} onClick={() => navigate("/add-cow")}>
+              <span style={styles.actionIconWrapPrimary}>
+                <Plus size={16} />
+              </span>
+              <span style={styles.actionLabel}>{t("home.addNewCow")}</span>
+            </button>
+
+            <button
+              style={{
+                ...styles.secondaryBtn,
+                ...styles.inspectBtn,
+                ...(showCowSelector || selectedCow ? styles.secondaryBtnActive : {}),
+              }}
+              onClick={() => setShowCowSelector((current) => !current)}
+            >
+              <span style={styles.actionIconWrapInspect}>
+                <Eye size={16} />
+              </span>
+              <span style={styles.actionLabel}>{t("home.inspectCow", "Inspect Cow")}</span>
+            </button>
+
+            <button
+              style={{ ...styles.secondaryBtn, ...styles.viewBtn }}
+              onClick={() => navigate("/cows")}
+            >
+              <span style={styles.actionIconWrapView}>
+                <List size={16} />
+              </span>
+              <span style={styles.actionLabel}>{t("home.viewAllCows")}</span>
+            </button>
+          </div>
+
+          {showCowSelector ? (
+            <div style={styles.dropdownWrap}>
+              <select
+                style={styles.dropdown}
+                value={selectedCow?._id || ""}
+                onChange={(e) => {
+                  const cow = cows.find((item) => item._id === e.target.value);
+                  setSelectedCow(cow || null);
+                }}
+              >
+                <option value="">{t("home.selectCow")}</option>
+                {cows.map((cow) => (
+                  <option key={cow._id} value={cow._id}>
+                    {formatCowName(cow.cowName)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
 
           {selectedCow ? (
             <div style={styles.profileCard}>
@@ -385,56 +480,117 @@ export default function Home({ setTheme }) {
                 </div>
               </div>
             </div>
-          ) : (
+          ) : showCowSelector ? (
             <div style={styles.emptyState}>
               <div style={styles.emptyIcon}>+</div>
               <div style={styles.emptyTitle}>{t("home.noCowSelected")}</div>
               <div style={styles.emptyText}>{t("home.noCowSelectedText")}</div>
             </div>
+          ) : (
+            <div style={styles.inspectHint}>
+              <span style={styles.inspectHintTitle}>{t("home.inspectCow", "Inspect Cow")}</span>
+              <span style={styles.inspectHintDot} />
+              <span style={styles.inspectHintText}>
+                {t(
+                  "home.inspectCowHint",
+                  "Tap Inspect Cow to open the list and view one cow's health details.",
+                )}
+              </span>
+            </div>
           )}
-
-          <div style={styles.actionRow}>
-            <button style={styles.primaryBtn} onClick={() => navigate("/add-cow")}>
-              {t("home.addNewCow")}
-              <ArrowRight size={16} />
-            </button>
-
-            <button
-              style={styles.secondaryBtn}
-              onClick={() => navigate("/cows")}
-            >
-              {t("home.viewAllCows")}
-            </button>
-          </div>
         </div>
 
-        <div style={styles.card}>
-          <div style={styles.sectionHeader}>
-            <div>
-              <div style={styles.sectionEyebrow}>{t("home.weeklyActivity")}</div>
-              <h3 style={styles.sectionTitle}>{t("home.weeklyRhythm")}</h3>
+        {selectedCow ? (
+          <div style={styles.card}>
+            <div style={styles.sectionHeader}>
+              <div>
+                <div style={styles.sectionEyebrow}>{t("home.weeklyActivity")}</div>
+                <h3 style={styles.sectionTitle}>
+                  {formatCowName(selectedCow.cowName)} {t("home.weeklyRhythm")}
+                </h3>
+                <p style={styles.activitySummary}>
+                  {latestWeeklyScore !== null
+                    ? `Daily care score based on milk, scan symptoms, vaccination status, feeding signals, and movement trends. Today: ${latestWeeklyScore}%.`
+                    : "Daily care score based on milk, scan symptoms, vaccination status, feeding signals, and movement trends."}
+                </p>
+              </div>
+            </div>
+
+            <div style={styles.activityCardShell}>
+              {highlightedWeeklyDay ? (
+                <div style={styles.activityInsightCard}>
+                  <div style={styles.activityInsightTop}>
+                    <div>
+                      <div style={styles.activityInsightEyebrow}>
+                        {highlightedWeeklyDay.day} overview
+                      </div>
+                      <div style={styles.activityInsightTitle}>
+                        Care score {highlightedWeeklyDay.value}%
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        ...styles.activityInsightBadge,
+                        ...getInsightBadgeStyle(highlightedWeeklyDay.value),
+                      }}
+                    >
+                      {highlightedWeeklyDay.status}
+                    </span>
+                  </div>
+
+                  <p style={styles.activityInsightText}>
+                    {highlightedWeeklyDay.insight}
+                  </p>
+
+                  <div style={styles.activityMetricRow}>
+                    {highlightedWeeklyDay.factors.map((factor) => (
+                      <div key={factor.label} style={styles.activityMetricPill}>
+                        <span>{factor.label}</span>
+                        <strong>{factor.value}%</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div style={styles.activityChart}>
+                {selectedCowWeeklyActivity.map((item, index) => (
+                  <button
+                    key={item.day}
+                    type="button"
+                    style={{
+                      ...styles.barColumn,
+                      ...(activeWeeklyDay === index ? styles.barColumnActive : null),
+                    }}
+                    onPointerEnter={() => setActiveWeeklyDay(index)}
+                    onPointerMove={() => setActiveWeeklyDay(index)}
+                    onMouseEnter={() => setActiveWeeklyDay(index)}
+                    onMouseMove={() => setActiveWeeklyDay(index)}
+                    onFocus={() => setActiveWeeklyDay(index)}
+                    onClick={() => setActiveWeeklyDay(index)}
+                  >
+                    {activeWeeklyDay === index ? (
+                      <div style={styles.barTooltip}>
+                        <strong>{item.day}</strong> {item.value}%
+                      </div>
+                    ) : null}
+                    <div style={styles.barScorePill}>{item.value}%</div>
+                    <div style={styles.barTrack}>
+                      <div
+                        style={{
+                          ...styles.barFill,
+                          ...getBarFillStyle(item.value),
+                          height: `${item.value}%`,
+                        }}
+                      />
+                    </div>
+                    <span style={styles.barLabel}>{item.day}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-
-          <div style={styles.activityChart}>
-            {[
-              { day: "Mon", value: 52 },
-              { day: "Tue", value: 68 },
-              { day: "Wed", value: 40 },
-              { day: "Thu", value: 76 },
-              { day: "Fri", value: 62 },
-              { day: "Sat", value: 88 },
-              { day: "Sun", value: 58 },
-            ].map((item) => (
-              <div key={item.day} style={styles.barColumn}>
-                <div style={{ ...styles.barTrack }}>
-                  <div style={{ ...styles.barFill, height: `${item.value}%` }} />
-                </div>
-                <span style={styles.barLabel}>{item.day}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        ) : null}
 
         <div style={styles.alertCard}>
           <div style={styles.alertHeader}>
@@ -472,7 +628,7 @@ export default function Home({ setTheme }) {
 
           <button
             style={styles.actionBtn}
-            onClick={() => navigate("/edit-profile")}
+            onClick={() => navigate("/past-history")}
           >
             <Sparkles size={18} />
             {t("home.viewPastHistory")}
@@ -484,7 +640,7 @@ export default function Home({ setTheme }) {
 
       {/* ─── NOTIFICATION SHEET ──────────────────────────────────────────────── */}
       {showNotificationSheet && (
-        <div style={styles.notificationOverlay}>
+        <div style={styles.notificationOverlay} ref={notifRef}>
           <div style={styles.notificationSheet}>
             <div style={styles.notificationHead}>
               <div>
@@ -668,6 +824,253 @@ function InfoMetric({ icon, label, value, warm }) {
       <div style={styles.infoMetricValue}>{value}</div>
     </div>
   );
+}
+
+function buildWeeklyActivity(cow, scans) {
+  const days = getLast7Days();
+  const sortedScans = [...(Array.isArray(scans) ? scans : [])].sort(
+    (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+  );
+
+  return days.map((date) => {
+    const dayScans = sortedScans.filter((scan) => isSameDay(scan?.createdAt, date));
+    const recentScan = [...sortedScans]
+      .reverse()
+      .find((scan) => new Date(scan.createdAt) <= endOfDay(date));
+
+    const primaryScan =
+      dayScans.at(-1) ||
+      (recentScan && isWithinLastDays(recentScan.createdAt, 10, date) ? recentScan : null);
+
+    const milkScore = getMilkScore(cow, primaryScan);
+    const healthScore = getHealthScanScore(primaryScan);
+    const vaccinationScore = getVaccinationScore(cow, primaryScan);
+    const feedingScore = getFeedingScore(primaryScan);
+    const activityScore = getActivityScore(primaryScan, dayScans.length);
+
+    const value = Math.round(
+      milkScore * 0.3 +
+      healthScore * 0.3 +
+      vaccinationScore * 0.15 +
+      feedingScore * 0.15 +
+      activityScore * 0.1,
+    );
+
+    return {
+      day: date.toLocaleDateString("en-US", { weekday: "short" }),
+      value: clamp(value, 0, 100),
+      status: getScoreStatus(value),
+      insight: buildDayInsight({
+        value,
+        milkScore,
+        healthScore,
+        vaccinationScore,
+        feedingScore,
+        activityScore,
+        scan: primaryScan,
+        scanCount: dayScans.length,
+      }),
+      factors: [
+        { label: "Milk", value: milkScore },
+        { label: "Health", value: healthScore },
+        { label: "Vaccine", value: vaccinationScore },
+        { label: "Feeding", value: feedingScore },
+        { label: "Activity", value: activityScore },
+      ],
+    };
+  });
+}
+
+function getLast7Days() {
+  const today = startOfDay(new Date());
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (6 - index));
+    return date;
+  });
+}
+
+function getMilkScore(cow, scan) {
+  const baseline = Number(cow?.milkProduction || 0);
+  if (baseline <= 0) return 82;
+  if (scan?.symptom_milkReduced) return 52;
+  if ((scan?.lsd_percent || 0) >= 60) return 64;
+  return 92;
+}
+
+function getHealthScanScore(scan) {
+  if (!scan) return 78;
+
+  const severityMap = {
+    none: 96,
+    mild: 74,
+    moderate: 52,
+    severe: 28,
+  };
+
+  const severityBase =
+    severityMap[String(scan.severity || "none").toLowerCase()] ?? 78;
+
+  const symptomPenalty =
+    (scan.symptom_fever ? 16 : 0) +
+    (scan.symptom_discharge ? 12 : 0) +
+    (scan.symptom_eatingLess ? 10 : 0) +
+    (scan.symptom_milkReduced ? 10 : 0);
+
+  const riskPenalty = Math.min(25, Math.round(Number(scan.lsd_percent || 0) / 4));
+
+  return clamp(severityBase - symptomPenalty - riskPenalty, 15, 100);
+}
+
+function getVaccinationScore(cow, scan) {
+  const done = Number(cow?.vaccinationsDone || 0);
+  const pending = Number(cow?.vaccinationsPending || 0);
+  const total = done + pending;
+
+  if (scan?.symptom_vaccinated) {
+    return pending > 0 ? 76 : 96;
+  }
+
+  if (total === 0) return 68;
+  return clamp(Math.round((done / total) * 100), 40, 100);
+}
+
+function getFeedingScore(scan) {
+  if (!scan) return 84;
+  if (scan.symptom_eatingLess) return 48;
+  if (scan.symptom_fever || scan.symptom_discharge) return 66;
+  return 92;
+}
+
+function getActivityScore(scan, scanCountForDay) {
+  if (!scan) return 80;
+
+  let score = 88;
+  if (scan.symptom_fever) score -= 18;
+  if (scan.symptom_eatingLess) score -= 14;
+  if (scan.symptom_discharge) score -= 10;
+  if ((scan.lsd_percent || 0) >= 60) score -= 16;
+  if (scanCountForDay > 0) score += 4;
+
+  return clamp(score, 35, 100);
+}
+
+function getBarFillStyle(value) {
+  if (value < 50) {
+    return {
+      background: "linear-gradient(180deg, #f59e0b 0%, #dc2626 100%)",
+    };
+  }
+
+  if (value < 80) {
+    return {
+      background: "linear-gradient(180deg, #f7d76a 0%, #f59e0b 100%)",
+    };
+  }
+
+  return {
+    background: "linear-gradient(180deg, #70cf88 0%, #239754 100%)",
+  };
+}
+
+function getInsightBadgeStyle(value) {
+  if (value < 50) {
+    return {
+      background: "rgba(239, 68, 68, 0.12)",
+      color: "#b91c1c",
+    };
+  }
+
+  if (value < 80) {
+    return {
+      background: "rgba(245, 158, 11, 0.14)",
+      color: "#b45309",
+    };
+  }
+
+  return {
+    background: "rgba(34, 197, 94, 0.12)",
+    color: "#15803d",
+  };
+}
+
+function getScoreStatus(value) {
+  if (value < 50) return "Risk";
+  if (value < 80) return "Moderate";
+  return "Healthy";
+}
+
+function buildDayInsight({
+  value,
+  milkScore,
+  healthScore,
+  vaccinationScore,
+  feedingScore,
+  activityScore,
+  scan,
+  scanCount,
+}) {
+  const messages = [];
+
+  if (!scan) {
+    messages.push("No fresh scan was logged, so this score uses recent care history.");
+  } else {
+    if (scan.symptom_fever) messages.push("Fever symptoms reduced the health score.");
+    if (scan.symptom_milkReduced) messages.push("Milk reduction lowered the milk score.");
+    if (scan.symptom_eatingLess) messages.push("Lower appetite affected the feeding score.");
+    if (scan.symptom_discharge) messages.push("Discharge symptoms increased the risk level.");
+    if (Number(scan.lsd_percent || 0) >= 60) {
+      messages.push("Higher LSD risk from the latest scan pulled the score down.");
+    }
+  }
+
+  if (vaccinationScore < 80) {
+    messages.push("Pending vaccination status is still affecting care consistency.");
+  }
+
+  if (activityScore >= 85 && scanCount > 0) {
+    messages.push("Recent check activity supported today's rhythm.");
+  }
+
+  if (messages.length === 0) {
+    if (value >= 80) {
+      return "Stable milk, reassuring scan signs, and better vaccination coverage kept this day in a healthy zone.";
+    }
+    return "Care signals stayed mixed today, with some indicators requiring attention but no severe drop.";
+  }
+
+  return messages.slice(0, 2).join(" ");
+}
+
+function isSameDay(left, right) {
+  const leftDate = startOfDay(new Date(left));
+  const rightDate = startOfDay(new Date(right));
+  return leftDate.getTime() === rightDate.getTime();
+}
+
+function isWithinLastDays(value, days, relativeTo = new Date()) {
+  if (!value) return false;
+  const date = new Date(value);
+  const end = endOfDay(relativeTo);
+  const start = startOfDay(relativeTo);
+  start.setDate(start.getDate() - (days - 1));
+  return date >= start && date <= end;
+}
+
+function startOfDay(value) {
+  const date = new Date(value);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function endOfDay(value) {
+  const date = new Date(value);
+  date.setHours(23, 59, 59, 999);
+  return date;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
 }
 
 const styles = {
@@ -987,6 +1390,88 @@ const styles = {
     fontWeight: "700",
   },
 
+  activitySummary: {
+    margin: "8px 0 0",
+    color: "var(--text-secondary)",
+    fontSize: "13px",
+    lineHeight: 1.5,
+    maxWidth: "320px",
+  },
+
+  activityCardShell: {
+    marginTop: "16px",
+    padding: "16px",
+    borderRadius: "24px",
+    background: "linear-gradient(180deg, #fbfefb 0%, #eef7f1 100%)",
+    border: "1px solid rgba(47, 183, 101, 0.08)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.95)",
+  },
+
+  activityInsightCard: {
+    padding: "14px",
+    borderRadius: "18px",
+    background: "rgba(255,255,255,0.82)",
+    border: "1px solid rgba(47, 183, 101, 0.08)",
+    boxShadow: "0 10px 20px rgba(32, 64, 40, 0.05)",
+    marginBottom: "14px",
+  },
+
+  activityInsightTop: {
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: "10px",
+  },
+
+  activityInsightEyebrow: {
+    fontSize: "11px",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+    color: "#15803d",
+    fontWeight: "700",
+  },
+
+  activityInsightTitle: {
+    marginTop: "5px",
+    color: "var(--text)",
+    fontSize: "18px",
+    fontWeight: "700",
+  },
+
+  activityInsightBadge: {
+    padding: "6px 10px",
+    borderRadius: "999px",
+    fontSize: "11px",
+    fontWeight: "700",
+    whiteSpace: "nowrap",
+  },
+
+  activityInsightText: {
+    margin: "10px 0 0",
+    color: "var(--text-secondary)",
+    fontSize: "13px",
+    lineHeight: 1.55,
+  },
+
+  activityMetricRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "8px",
+    marginTop: "12px",
+  },
+
+  activityMetricPill: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "8px",
+    padding: "7px 10px",
+    borderRadius: "999px",
+    background: "rgba(226, 241, 230, 0.95)",
+    border: "1px solid rgba(47, 183, 101, 0.1)",
+    color: "var(--text)",
+    fontSize: "12px",
+  },
+
   dropdown: {
     width: "100%",
     padding: "13px 14px",
@@ -1154,62 +1639,217 @@ const styles = {
     lineHeight: 1.5,
   },
 
+  inspectHint: {
+    marginTop: "16px",
+    padding: "12px 2px 0",
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    flexWrap: "wrap",
+  },
+
+  inspectHintTitle: {
+    color: "#166534",
+    fontSize: "13px",
+    fontWeight: "700",
+  },
+
+  inspectHintDot: {
+    width: "6px",
+    height: "6px",
+    borderRadius: "999px",
+    background: "rgba(34, 139, 78, 0.35)",
+  },
+
+  inspectHintText: {
+    color: "var(--text-secondary)",
+    fontSize: "13px",
+    lineHeight: 1.5,
+  },
+
   actionRow: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: "10px",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: "8px",
     marginTop: "16px",
   },
 
   primaryBtn: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-start",
     gap: "8px",
-    padding: "14px 12px",
-    borderRadius: "16px",
-    border: "none",
-    background: "linear-gradient(135deg, #219653 0%, #34b566 100%)",
-    color: "white",
+    minHeight: "72px",
+    minWidth: 0,
+    padding: "12px 12px",
+    borderRadius: "22px",
+    border: "1px solid rgba(47, 183, 101, 0.16)",
+    background: "linear-gradient(135deg, #edf8f0 0%, #dcefe2 100%)",
+    color: "#166534",
     fontWeight: "700",
-    fontSize: "14px",
-    boxShadow: "0 10px 18px rgba(47, 183, 101, 0.24)",
+    fontSize: "12px",
+    boxShadow:
+      "0 10px 22px rgba(47, 123, 79, 0.08), inset 0 1px 0 rgba(255,255,255,0.95)",
+    letterSpacing: 0,
+    textAlign: "left",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
   },
 
   secondaryBtn: {
-    padding: "14px 12px",
-    borderRadius: "16px",
-    border: "1px solid var(--success-border)",
-    background: "var(--background)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: "8px",
+    minHeight: "72px",
+    minWidth: 0,
+    padding: "12px 12px",
+    borderRadius: "22px",
+    border: "1px solid rgba(24, 64, 38, 0.1)",
+    background: "var(--card)",
     color: "var(--text)",
     fontWeight: "700",
-    fontSize: "14px",
+    fontSize: "12px",
+    boxShadow:
+      "0 12px 24px rgba(32, 64, 40, 0.06), inset 0 1px 0 rgba(255,255,255,0.88)",
+    letterSpacing: 0,
+    textAlign: "left",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+  },
+
+  inspectBtn: {
+    background: "linear-gradient(135deg, #fbf2e4 0%, #f6e7d1 100%)",
+    border: "1px solid rgba(198, 153, 101, 0.22)",
+    color: "#8a5a24",
+    boxShadow:
+      "0 10px 22px rgba(175, 132, 80, 0.1), inset 0 1px 0 rgba(255,255,255,0.95)",
+  },
+
+  viewBtn: {
+    background: "linear-gradient(135deg, #edf8f0 0%, #dcefe2 100%)",
+    border: "1px solid rgba(47, 183, 101, 0.16)",
+    color: "#166534",
+    boxShadow:
+      "0 10px 22px rgba(47, 123, 79, 0.08), inset 0 1px 0 rgba(255,255,255,0.95)",
+  },
+
+  secondaryBtnActive: {
+    background: "linear-gradient(135deg, #f3e4cf 0%, #ecd7b8 100%)",
+    border: "1px solid rgba(198, 153, 101, 0.28)",
+    color: "#7c4a1d",
+    boxShadow:
+      "0 12px 24px rgba(175, 132, 80, 0.12), inset 0 1px 0 rgba(255,255,255,0.96)",
+  },
+
+  actionIconWrapPrimary: {
+    width: "28px",
+    height: "28px",
+    borderRadius: "10px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "rgba(47, 183, 101, 0.1)",
+    color: "#15803d",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.7)",
+    flexShrink: 0,
+  },
+
+  actionIconWrapInspect: {
+    width: "28px",
+    height: "28px",
+    borderRadius: "10px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "rgba(198, 153, 101, 0.14)",
+    color: "#9a6a34",
+    flexShrink: 0,
+  },
+
+  actionIconWrapView: {
+    width: "28px",
+    height: "28px",
+    borderRadius: "10px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "rgba(47, 183, 101, 0.1)",
+    color: "#15803d",
+    flexShrink: 0,
+  },
+
+  actionLabel: {
+    display: "block",
+    lineHeight: 1,
+    whiteSpace: "nowrap",
+    minWidth: 0,
+  },
+
+  dropdownWrap: {
+    marginTop: "16px",
   },
 
   activityChart: {
-    height: "170px",
-    background: "linear-gradient(180deg, var(--card) 0%, var(--background) 100%)",
+    minHeight: "198px",
+    background: "linear-gradient(180deg, rgba(255,255,255,0.9) 0%, rgba(239,247,241,0.92) 100%)",
     borderRadius: "20px",
-    padding: "16px 12px 12px",
+    padding: "16px 10px 12px",
     display: "grid",
     gridTemplateColumns: "repeat(7, 1fr)",
-    gap: "10px",
+    gap: "8px",
     alignItems: "end",
   },
 
   barColumn: {
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     gap: "8px",
     height: "100%",
+    minWidth: 0,
+    padding: "8px 4px 6px",
+    borderRadius: "18px",
+    border: "none",
+    background: "transparent",
+    transition: "background 160ms ease, transform 160ms ease",
+  },
+
+  barColumnActive: {
+    background: "rgba(255,255,255,0.85)",
+    transform: "translateY(-2px)",
+    boxShadow: "0 10px 18px rgba(32, 64, 40, 0.06)",
+  },
+
+  barTooltip: {
+    position: "absolute",
+    top: "-8px",
+    left: "50%",
+    transform: "translate(-50%, -100%)",
+    padding: "6px 8px",
+    borderRadius: "10px",
+    background: "#163c28",
+    color: "white",
+    fontSize: "11px",
+    fontWeight: "700",
+    whiteSpace: "nowrap",
+    boxShadow: "0 10px 18px rgba(22, 60, 40, 0.18)",
+    zIndex: 2,
+    pointerEvents: "none",
+  },
+
+  barScorePill: {
+    fontSize: "11px",
+    fontWeight: "700",
+    color: "var(--text-secondary)",
   },
 
   barTrack: {
     width: "100%",
     height: "120px",
-    maxWidth: "22px",
-    background: "var(--surface-strong)",
+    maxWidth: "26px",
+    background: "linear-gradient(180deg, rgba(212,235,214,0.92) 0%, rgba(224,240,225,0.72) 100%)",
     borderRadius: "999px",
     display: "flex",
     alignItems: "flex-end",
@@ -1220,6 +1860,7 @@ const styles = {
     width: "100%",
     background: "linear-gradient(180deg, #70cf88 0%, #239754 100%)",
     borderRadius: "999px",
+    boxShadow: "0 8px 16px rgba(35, 151, 84, 0.18)",
   },
 
   barLabel: {

@@ -77,6 +77,10 @@ const cowSchema = new mongoose.Schema(
     healthReport: {
       type: String,
     },
+    doctorReports: {
+      type: [String],
+      default: [],
+    },
   },
   { timestamps: true }
 );

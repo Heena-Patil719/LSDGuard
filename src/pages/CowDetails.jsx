@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { getCow, getCowScans } from "../services/api";
 import ScanCard from "../components/ScanCard";
 import { useLanguage } from "../context/useLanguage";
+import { useRef } from "react";
 
 export default function CowDetails() {
   const { id } = useParams();
@@ -15,6 +16,9 @@ export default function CowDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [vacFilter, setVacFilter] = useState("upcoming"); // all | upcoming | missed | completed
+  const [reportUploading, setReportUploading] = useState(false);
+  const [reportError, setReportError] = useState(null);
+  const reportInputRef = useRef(null);
   const { t, translateCowName } = useLanguage();
 
   const fileBase =
@@ -53,6 +57,36 @@ export default function CowDetails() {
     }
   };
 
+  const handleReportUpload = async (file) => {
+    if (!file) return;
+    setReportUploading(true);
+    setReportError(null);
+    try {
+      const form = new FormData();
+      // Include multiple common field names to match backend expectations
+      form.append("report", file);
+      form.append("healthReport", file);
+      form.append("file", file);
+      form.append("cowId", id);
+      const res = await fetch(`http://localhost:5000/api/cow/${id}/report`, {
+        method: "POST",
+        body: form,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || data.error || "Upload failed");
+      }
+      const data = await res.json();
+      await loadData();
+      setCow((prev) => ({ ...prev, healthReport: data.healthReport || data.file || prev.healthReport }));
+    } catch (err) {
+      console.error(err);
+      setReportError(err.message || "Could not upload report");
+    } finally {
+      setReportUploading(false);
+    }
+  };
+
   const handleDeleteScan = async (scanId) => {
     const confirmDelete = window.confirm(t("cowDetails.confirmDeleteScan"));
     if (!confirmDelete) return;
@@ -74,6 +108,11 @@ export default function CowDetails() {
   if (!cow) return <h2 style={{ padding: "20px", color: "var(--text)" }}>{t("cowDetails.loading")}</h2>;
 
   const displayName = translateCowName(cow.cowName);
+  const doctorReports = (() => {
+    const arr = Array.isArray(cow.doctorReports) ? [...cow.doctorReports] : [];
+    if (cow.healthReport && !arr.includes(cow.healthReport)) arr.unshift(cow.healthReport);
+    return arr;
+  })();
 
   const noFilterActive = monthFilter === "all" && yearFilter === "all";
   const filteredScans = (() => {
@@ -174,19 +213,40 @@ export default function CowDetails() {
           <InfoRow label={t("tracker.gender")} value={cow.gender === "Female" ? t("common.female") : t("common.male")} />
           <InfoRow label={t("common.age")} value={`${cow.ageYears} ${t("cowDetails.years")} ${cow.ageMonths} ${t("cowDetails.months")}`} />
           <InfoRow label={t("cowDetails.milkProduction")} value={`${cow.milkProduction} L/day`} />
-          {cow.healthReport && (
-            <div style={styles.reportRow}>
-              <span style={styles.reportLabel}>{t("cowDetails.healthReport")}</span>
-              <a
-                href={`${fileBase}/uploads/${encodeURIComponent(cow.healthReport)}`}
-                target="_blank"
-                rel="noreferrer"
-                style={styles.reportLink}
-              >
-                {t("cowDetails.viewReport")}
-              </a>
-            </div>
-          )}
+          <div style={styles.reportRow}>
+            <span style={styles.reportLabel}>
+              {cow.healthReport
+                ? t("cowDetails.healthReport")
+                : t("cowDetails.reports", "Reports")}
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate(`/cow/${id}/reports`)}
+              style={styles.reportLinkButton}
+            >
+              {t("cowDetails.viewReport")}
+            </button>
+            <button
+              type="button"
+              style={styles.addReportButton}
+              onClick={() => reportInputRef.current?.click()}
+              disabled={reportUploading}
+            >
+              {reportUploading ? t("common.uploading", "Uploading…") : t("cowDetails.addReport", "Add report")}
+            </button>
+            <input
+              ref={reportInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) handleReportUpload(file);
+                e.target.value = "";
+              }}
+            />
+          </div>
+          {reportError && <div style={styles.reportError}>{reportError}</div>}
         </div>
 
         {/* ── Vaccination Section ── */}
@@ -448,9 +508,11 @@ const styles = {
   infoRow: { display: "flex", justifyContent: "space-between", gap: "12px", padding: "12px 0", borderBottom: "1px dashed var(--muted-border)", fontSize: "14px" },
   infoLabel: { color: "var(--text-secondary)" },
   infoValue: { color: "var(--text)" },
-  reportRow: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", paddingTop: "14px" },
+  reportRow: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", paddingTop: "14px", flexWrap: "wrap" },
   reportLabel: { color: "var(--text-secondary)", fontSize: "14px" },
-  reportLink: { color: "var(--success-text)", fontWeight: "700", textDecoration: "none" },
+  reportLinkButton: { color: "var(--success-text)", fontWeight: "700", textDecoration: "none", background: "transparent", border: "1px solid var(--success-border)", padding: "8px 12px", borderRadius: "12px", cursor: "pointer" },
+  addReportButton: { color: "var(--primary-text, #0f172a)", fontWeight: "700", background: "var(--background)", border: "1px solid var(--app-border)", padding: "8px 12px", borderRadius: "12px", cursor: "pointer" },
+  reportError: { color: "var(--danger-text, #b91c1c)", fontWeight: "600", marginTop: "6px" },
 
   // ── Vaccination card ─────────────────────────────────────────────────
   vacCard: { background: "var(--card)", borderRadius: "24px", padding: "18px", boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)", border: "1px solid var(--app-border)", marginBottom: "14px" },

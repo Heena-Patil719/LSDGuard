@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import vets from "../data/vets";
 
 const severityPalette = {
   None: { accent: "#22c55e", label: "Low" },
@@ -33,6 +34,164 @@ const buildDetectedSigns = (severity) => {
   ];
 };
 
+// Static, field-tested first-aid remedies (safe, non-drug)
+const buildRemedies = (severity, symptoms = {}) => {
+  const level = (severity || "None").toString().toLowerCase();
+  const flags = symptoms || {};
+  const commonTopical = {
+    title: "Neem + Turmeric Paste",
+    steps:
+      "Grind neem leaves, mix with turmeric and a little coconut/sesame oil. Clean lesions gently, dab thin layer daily.",
+    purpose: "Topical antimicrobial and anti-inflammatory support.",
+    evidence: "Ethnoveterinary use of neem/turmeric for cattle skin lesions.",
+  };
+  const garlicOil = {
+    title: "Garlic-Neem Oil Dab",
+    steps:
+      "Warm coconut/sesame oil with crushed garlic and a few neem leaves; cool, strain, dab on lesions to reduce flies/infection.",
+    purpose: "Protects wounds and discourages secondary infection.",
+    evidence: "Traditional livestock wound dressing.",
+  };
+  const kadha = {
+    title: "Herbal Support Drink",
+    steps:
+      "Crush tulsi + neem leaves with garlic and black pepper; mix with a little jaggery and clean water. Offer small cup with feed once daily.",
+    purpose: "Immune support while awaiting veterinary care.",
+    evidence: "Oral herbal mixtures noted in LSD field guidance.",
+  };
+  if (level === "severe") return [commonTopical, garlicOil, kadha];
+  if (level === "moderate") return [commonTopical, kadha];
+  if (level === "mild") return [commonTopical];
+  const anySkin =
+    flags.discharge || flags.fever || flags.eatingLess || flags.milkReduced;
+  return anySkin ? [commonTopical] : [];
+};
+
+// Minimal vetted directory for quick reference (can be swapped for backend/API later)
+const vettedVets = [
+  {
+    name: "Dr. Meera Kulkarni",
+    clinic: "Green Pastures Veterinary Clinic",
+    phone: "+91 98765 43210",
+    areas: ["Pune", "Maharashtra", "Hinjewadi"],
+  },
+  {
+    name: "Dr. Arvind Rao",
+    clinic: "Rao Large Animal Care",
+    phone: "+91 98222 33445",
+    areas: ["Bengaluru", "Karnataka", "Yelahanka"],
+  },
+  {
+    name: "Dr. Sushma Reddy",
+    clinic: "Lakeside Vet Hospital",
+    phone: "+91 98450 11223",
+    areas: ["Hyderabad", "Telangana", "Secunderabad"],
+  },
+  {
+    name: "Dr. Rohan Patel",
+    clinic: "Rural Dairy Vet Services",
+    phone: "+91 90990 55667",
+    areas: ["Ahmedabad", "Gujarat", "Sanand"],
+  },
+];
+
+const haversineKm = (lat1, lon1, lat2, lon2) => {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+};
+
+const getNearbyVets = (locationText = "", coords = null) => {
+  const loc = (locationText || "").toLowerCase();
+
+  // Distance-first if coords available
+  if (coords?.lat && coords?.lng) {
+    return vets
+      .map((vet) => ({
+        vet,
+        dist:
+          vet.lat && vet.lng
+            ? haversineKm(coords.lat, coords.lng, vet.lat, vet.lng)
+            : Number.POSITIVE_INFINITY,
+      }))
+      .sort((a, b) => a.dist - b.dist || b.vet.rating - a.vet.rating)
+      .slice(0, 3)
+      .map((v) => ({ ...v.vet, distanceKm: isFinite(v.dist) ? v.dist : null }));
+  }
+
+  // Text match fallback
+  const scored = vets
+    .map((vet) => {
+      const haystack = [
+        vet.city,
+        vet.district,
+        vet.state,
+        ...(vet.serviceAreas || []),
+      ]
+        .join(" ")
+        .toLowerCase();
+      const score = haystack.includes(loc)
+        ? 3
+        : loc.split(" ").some((w) => w && haystack.includes(w))
+          ? 2
+          : 0;
+      return { vet, score };
+    })
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score || b.vet.rating - a.vet.rating)
+    .map((s) => s.vet);
+
+  if (scored.length > 0) return scored.slice(0, 3);
+
+  // fallback: same state
+  const stateWord = loc.split(" ").pop();
+  const stateMatches = vets
+    .filter((v) => v.state.toLowerCase().includes(stateWord || ""))
+    .sort((a, b) => b.rating - a.rating);
+  if (stateMatches.length > 0) return stateMatches.slice(0, 3);
+
+  // final fallback: top-rated overall
+  return vets.sort((a, b) => b.rating - a.rating).slice(0, 3);
+};
+
+const hexToRgb = (hex) => {
+  const clean = hex.replace("#", "");
+  const value = clean.length === 3
+    ? clean.split("").map((char) => char + char).join("")
+    : clean;
+
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+};
+
+const loadImageAsDataUrl = (url) =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d");
+      context.drawImage(image, 0, 0);
+      resolve(canvas.toDataURL("image/jpeg", 0.92));
+    };
+    image.onerror = reject;
+    image.src = url;
+  });
+
 export default function ScanResult() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -46,33 +205,274 @@ export default function ScanResult() {
   const previewImage = state.preview;
   const reportDate = state.reportDate || new Date().toLocaleDateString();
   const village = state.village || "Unknown";
+  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const farmerLocation =
+    (state.village ||
+      state.villageName ||
+      storedUser.location ||
+      storedUser.village ||
+      "").trim();
+  const farmerCoords =
+    state.coords ||
+    storedUser.locationCoords ||
+    (storedUser.locationLat && storedUser.locationLng
+      ? { lat: storedUser.locationLat, lng: storedUser.locationLng }
+      : null);
+  const remedies =
+    state.remedies && Array.isArray(state.remedies)
+      ? state.remedies
+      : buildRemedies(severity, state.earlySymptoms);
+  const nearbyVets = getNearbyVets(farmerLocation || village, farmerCoords);
 
   const handleDownloadPDF = async () => {
     const element = reportRef.current;
     if (!element) return;
 
-    const [html2canvasModule, jsPDFModule] = await Promise.all([
-      import("html2canvas"),
+    const [jsPDFModule] = await Promise.all([
       import("jspdf"),
     ]);
 
-    const html2canvas = html2canvasModule.default;
     const { jsPDF } = jsPDFModule;
 
-    const canvas = await html2canvas(element, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: "#f7f8fb",
-    });
-
-    const imgData = canvas.toDataURL("image/png");
     const pdf = new jsPDF({
       orientation: "portrait",
-      unit: "px",
-      format: [canvas.width / 2, canvas.height / 2],
+      unit: "pt",
+      format: "a4",
     });
 
-    pdf.addImage(imgData, "PNG", 0, 0, canvas.width / 2, canvas.height / 2);
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 36;
+    const contentWidth = pageWidth - margin * 2;
+    let y = margin;
+
+    const paintPageShell = () => {
+      pdf.setFillColor(247, 252, 248);
+      pdf.roundedRect(
+        margin - 10,
+        margin - 10,
+        contentWidth + 20,
+        pageHeight - margin * 2 + 20,
+        18,
+        18,
+        "F",
+      );
+    };
+
+    const ensureSpace = (neededHeight = 24) => {
+      if (y + neededHeight > pageHeight - margin) {
+        pdf.addPage();
+        y = margin;
+        paintPageShell();
+      }
+    };
+
+    const drawTextBlock = (text, x, top, width, options = {}) => {
+      const lines = pdf.splitTextToSize(text, width);
+      pdf.text(lines, x, top, options);
+      return lines.length * 14;
+    };
+
+    paintPageShell();
+
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(22);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text("Animal Report", margin, y);
+    y += 24;
+
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.setTextColor(71, 85, 105);
+    pdf.text("LSDGuard diagnostic summary with signs, remedies, actions, and vet references.", margin, y);
+    y += 20;
+
+    const metaBoxWidth = (contentWidth - 12) / 2;
+    pdf.setFillColor(243, 244, 246);
+    pdf.roundedRect(margin, y, metaBoxWidth, 44, 10, 10, "F");
+    pdf.roundedRect(margin + metaBoxWidth + 12, y, metaBoxWidth, 44, 10, 10, "F");
+    pdf.setFontSize(9);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text("Date", margin + 12, y + 14);
+    pdf.text("Village", margin + metaBoxWidth + 24, y + 14);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(12);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(reportDate, margin + 12, y + 30);
+    pdf.text(village, margin + metaBoxWidth + 24, y + 30);
+    y += 60;
+
+    if (previewImage) {
+      try {
+        const imageData = await loadImageAsDataUrl(previewImage);
+        ensureSpace(190);
+        pdf.addImage(imageData, "JPEG", margin, y, contentWidth, 170);
+        y += 184;
+      } catch (_) {
+        // Ignore image export failure and continue with text sections.
+      }
+    }
+
+    ensureSpace(108);
+    pdf.setFillColor(248, 250, 252);
+    pdf.roundedRect(margin, y, contentWidth, 92, 16, 16, "F");
+    pdf.setFillColor(...hexToRgb(palette.accent));
+    pdf.circle(pageWidth / 2, y + 25, 14, "F");
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(18);
+    pdf.setTextColor(...hexToRgb(palette.accent));
+    pdf.text(`LSD Risk: ${riskPercent}%`, pageWidth / 2, y + 56, { align: "center" });
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text(`(${palette.label})`, pageWidth / 2, y + 74, { align: "center" });
+    y += 112;
+
+    ensureSpace(56);
+    pdf.setDrawColor(226, 232, 240);
+    pdf.line(margin, y, margin + contentWidth, y);
+    y += 18;
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(12);
+    pdf.setTextColor(100, 116, 139);
+    pdf.text("Stage", margin, y);
+    pdf.text("Severity", margin, y + 24);
+    pdf.setFont("helvetica", "bold");
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(riskPercent >= 60 ? "Advanced" : riskPercent >= 30 ? "Early" : "Low", margin + contentWidth, y, { align: "right" });
+    pdf.text(severity, margin + contentWidth, y + 24, { align: "right" });
+    y += 42;
+
+    ensureSpace(90);
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.text("Detected Signs", margin, y);
+    y += 18;
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(12);
+    detectedSigns.forEach((sign) => {
+      ensureSpace(22);
+      pdf.setTextColor(34, 197, 94);
+      pdf.text("✓", margin, y);
+      pdf.setTextColor(15, 23, 42);
+      const blockHeight = drawTextBlock(sign, margin + 16, y, contentWidth - 16);
+      y += Math.max(18, blockHeight);
+    });
+    y += 8;
+
+    if (remedies && remedies.length > 0) {
+      ensureSpace(100);
+      pdf.setFillColor(240, 253, 244);
+      pdf.setDrawColor(134, 239, 172);
+      pdf.roundedRect(margin, y, contentWidth, 44, 16, 16, "FD");
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(14);
+      pdf.setTextColor(22, 101, 52);
+      pdf.text("Suggested Remedies (Home Care)", margin + 14, y + 18);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      pdf.setTextColor(21, 128, 61);
+      pdf.text("Temporary first-aid. Consult a veterinarian for treatment.", margin + 14, y + 33);
+      y += 58;
+
+      remedies.forEach((item, idx) => {
+        const purposeLines = pdf.splitTextToSize(item.purpose, contentWidth - 40);
+        const stepsLines = pdf.splitTextToSize(item.steps, contentWidth - 40);
+        const evidenceText = item.evidence ? `Source: ${item.evidence}` : "";
+        const evidenceLines = evidenceText
+          ? pdf.splitTextToSize(evidenceText, contentWidth - 40)
+          : [];
+        const blockHeight =
+          52 +
+          purposeLines.length * 14 +
+          stepsLines.length * 14 +
+          evidenceLines.length * 14 +
+          18;
+
+        ensureSpace(blockHeight + 6);
+        pdf.setFillColor(255, 255, 255);
+        pdf.setDrawColor(220, 252, 231);
+        pdf.roundedRect(margin + 10, y, contentWidth - 20, blockHeight, 12, 12, "FD");
+        pdf.setFillColor(220, 252, 231);
+        pdf.roundedRect(margin + 20, y + 10, 42, 16, 8, 8, "F");
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(9);
+        pdf.setTextColor(22, 101, 52);
+        pdf.text(`Step ${idx + 1}`, margin + 30, y + 21);
+        pdf.setFontSize(13);
+        pdf.setTextColor(15, 23, 42);
+        pdf.text(item.title, margin + 72, y + 22);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(10.5);
+        pdf.setTextColor(22, 101, 52);
+        const purposeHeight = drawTextBlock(item.purpose, margin + 20, y + 40, contentWidth - 40);
+        pdf.setTextColor(15, 23, 42);
+        const stepsHeight = drawTextBlock(item.steps, margin + 20, y + 40 + purposeHeight + 6, contentWidth - 40);
+        if (item.evidence) {
+          pdf.setTextColor(21, 128, 61);
+          drawTextBlock(`Source: ${item.evidence}`, margin + 20, y + 40 + purposeHeight + stepsHeight + 12, contentWidth - 40);
+        }
+        y += blockHeight + 10;
+      });
+      y += 4;
+    }
+
+    ensureSpace(130);
+    pdf.setFillColor(255, 247, 237);
+    pdf.setDrawColor(251, 191, 36);
+    pdf.roundedRect(margin, y, contentWidth, 118, 16, 16, "FD");
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text("Immediate Actions", margin + 14, y + 18);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(11);
+    pdf.text("Call veterinarian within 12 hours", margin + 14, y + 40);
+    pdf.text("Isolate the animal immediately from healthy cattle", margin + 14, y + 58);
+    pdf.text("Apply insect repellent spray to prevent fly transmission", margin + 14, y + 76);
+    pdf.text("Provide clean, fresh water and soft, palatable feed", margin + 14, y + 94);
+    pdf.setFontSize(10);
+    pdf.setTextColor(146, 64, 14);
+    pdf.text("Immediate care can prevent spread and save this animal.", margin + 14, y + 110);
+    y += 136;
+
+    ensureSpace(80);
+    pdf.setFillColor(224, 242, 254);
+    pdf.setDrawColor(191, 219, 254);
+    pdf.roundedRect(margin, y, contentWidth, 42, 16, 16, "FD");
+    pdf.setFont("helvetica", "bold");
+    pdf.setFontSize(14);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text("Nearby Veterinary Experts", margin + 14, y + 18);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(10);
+    pdf.setTextColor(29, 78, 216);
+    pdf.text("Curated large-animal vets based on your location. Call to confirm availability.", margin + 14, y + 33);
+    y += 54;
+
+    nearbyVets.forEach((vet) => {
+      const areaText = [vet.city, vet.district, vet.state].filter(Boolean).join(" • ");
+      const clinicLines = pdf.splitTextToSize(vet.clinic, contentWidth - 28);
+      const areaLines = pdf.splitTextToSize(areaText, contentWidth - 28);
+      const cardHeight = 40 + clinicLines.length * 14 + areaLines.length * 14 + 16;
+
+      ensureSpace(cardHeight + 8);
+      pdf.setFillColor(255, 255, 255);
+      pdf.setDrawColor(219, 234, 254);
+      pdf.roundedRect(margin, y, contentWidth, cardHeight, 12, 12, "FD");
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(12);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text(vet.name, margin + 14, y + 18);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10.5);
+      const clinicHeight = drawTextBlock(vet.clinic, margin + 14, y + 35, contentWidth - 28);
+      pdf.setTextColor(71, 85, 105);
+      const areaHeight = drawTextBlock(areaText, margin + 14, y + 35 + clinicHeight + 4, contentWidth - 28);
+      pdf.setTextColor(29, 78, 216);
+      pdf.text(vet.phone, margin + 14, y + 35 + clinicHeight + areaHeight + 8);
+      y += cardHeight + 10;
+    });
+
     pdf.save(`animal-report-${cowId || "scan"}.pdf`);
   };
 
@@ -169,6 +569,30 @@ export default function ScanResult() {
               </div>
             ))}
           </div>
+
+          {remedies && remedies.length > 0 && (
+            <div style={styles.remedyCard}>
+              <div style={styles.remedyTitle}>Suggested Remedies (Home Care)</div>
+              <div style={styles.remedyNote}>
+                Temporary first-aid. Consult a veterinarian for treatment.
+              </div>
+              {remedies.map((item, idx) => (
+                <div key={item.title + idx} style={styles.remedyRow}>
+                  <div style={styles.remedyHead}>
+                    <div style={styles.remedyBadge}>Step {idx + 1}</div>
+                    <div style={styles.remedyName}>{item.title}</div>
+                  </div>
+                  <div style={styles.remedyPurpose}>{item.purpose}</div>
+                  <div style={styles.remedySteps}>{item.steps}</div>
+                  {item.evidence && (
+                    <div style={styles.remedyEvidence}>
+                      Source: {item.evidence}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={styles.actionsCard}>
@@ -186,6 +610,28 @@ export default function ScanResult() {
           <div style={styles.actionsNote}>
             Immediate care can prevent spread and save this animal.
           </div>
+        </div>
+
+        <div style={styles.vetCard}>
+          <div style={styles.vetTitle}>Nearby Veterinary Experts</div>
+          <div style={styles.vetNote}>
+            Curated large-animal vets based on your location. Call to confirm availability.
+          </div>
+          {nearbyVets.map((vet) => (
+            <div key={vet.phone} style={styles.vetRow}>
+              <div style={styles.vetName}>{vet.name}</div>
+              <div style={styles.vetClinic}>{vet.clinic}</div>
+              <div style={styles.vetArea}>
+                {[vet.city, vet.district, vet.state].filter(Boolean).join(" • ")}
+              </div>
+              <div style={styles.vetPhone}>{vet.phone}</div>
+              {vet.distanceKm != null && (
+                <div style={styles.vetDistance}>
+                  ~{Math.round(vet.distanceKm)} km away
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </div>
       {/* ── PDF capture ends here ── */}
@@ -316,6 +762,64 @@ const styles = {
     color: "#22c55e",
     fontWeight: 700,
   },
+  remedyCard: {
+    background: "#f0fdf4",
+    border: "1px solid #86efac",
+    borderRadius: "18px",
+    padding: "14px",
+    marginTop: "14px",
+    marginBottom: "14px",
+  },
+  remedyTitle: {
+    fontWeight: 800,
+    marginBottom: "4px",
+    color: "#166534",
+  },
+  remedyNote: {
+    fontSize: "12px",
+    color: "#15803d",
+    marginBottom: "10px",
+  },
+  remedyRow: {
+    background: "#ffffff",
+    borderRadius: "12px",
+    padding: "10px",
+    border: "1px solid #dcfce7",
+    marginBottom: "10px",
+  },
+  remedyHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    marginBottom: "6px",
+  },
+  remedyBadge: {
+    fontSize: "11px",
+    padding: "4px 8px",
+    borderRadius: "10px",
+    background: "#dcfce7",
+    color: "#166534",
+    fontWeight: 700,
+  },
+  remedyName: {
+    fontWeight: 700,
+    color: "#0f172a",
+  },
+  remedyPurpose: {
+    fontSize: "13px",
+    color: "#166534",
+    marginBottom: "6px",
+  },
+  remedySteps: {
+    fontSize: "13px",
+    color: "#0f172a",
+    lineHeight: 1.5,
+    marginBottom: "4px",
+  },
+  remedyEvidence: {
+    fontSize: "12px",
+    color: "#15803d",
+  },
   actionsCard: {
     background: "#fff7ed",
     border: "1px solid #fbbf24",
@@ -337,6 +841,35 @@ const styles = {
     fontSize: "12px",
     color: "#92400e",
   },
+  vetCard: {
+    background: "#e0f2fe",
+    border: "1px solid #bfdbfe",
+    borderRadius: "18px",
+    padding: "14px",
+    marginBottom: "14px",
+  },
+  vetTitle: {
+    fontWeight: 800,
+    marginBottom: "6px",
+    color: "#0f172a",
+  },
+  vetNote: {
+    fontSize: "12px",
+    color: "#1d4ed8",
+    marginBottom: "10px",
+  },
+  vetRow: {
+    background: "#ffffff",
+    borderRadius: "12px",
+    padding: "10px",
+    border: "1px solid #dbeafe",
+    marginBottom: "10px",
+  },
+  vetName: { fontWeight: 700, fontSize: "14px" },
+  vetClinic: { fontSize: "13px", color: "#0f172a" },
+  vetArea: { fontSize: "12px", color: "#475569" },
+  vetPhone: { fontSize: "13px", color: "#1d4ed8", fontWeight: 700 },
+  vetDistance: { fontSize: "12px", color: "#0f172a", marginTop: "4px" },
   footerRow: {
     display: "grid",
     gridTemplateColumns: "1fr 1fr",

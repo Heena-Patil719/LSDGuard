@@ -18,11 +18,72 @@ const imageSlots = [
   { key: "under", labelKey: "uploadScan.under" },
 ];
 
+// Optional AI remedy generator endpoint (proxyed via backend for security)
+const AI_REMEDY_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_AI_REMEDY_URL) ||
+  null;
+
+// Static, field-tested first-aid remedies (no drugs) keyed by severity
+const buildRemedies = (severity, symptoms = {}) => {
+  const level = (severity || "None").toString().toLowerCase();
+  const flags = symptoms || {};
+  const commonTopical = {
+    title: "Neem + Turmeric Paste",
+    steps:
+      "Grind fresh neem leaves, mix with turmeric powder and a little coconut/sesame oil. Clean lesions gently, then dab a thin layer once daily.",
+    purpose: "Antimicrobial + anti-inflammatory support for skin nodules.",
+    evidence: "Ethnoveterinary wound care using neem/turmeric for cattle skin lesions.",
+  };
+
+  const garlicOil = {
+    title: "Garlic-Neem Oil Dab",
+    steps:
+      "Warm coconut/sesame oil with crushed garlic and a few neem leaves; cool, strain, and dab on affected skin to repel flies and infection.",
+    purpose: "Protects lesions and discourages secondary infection.",
+    evidence: "Traditional livestock practice for wound protection.",
+  };
+
+  const kadha = {
+    title: "Herbal Support Drink",
+    steps:
+      "Crush tulsi + neem leaves with garlic and black pepper; mix with a little jaggery and clean water. Offer a small cup with feed once daily.",
+    purpose: "Immune support while awaiting veterinary care.",
+    evidence: "Oral herbal mixtures noted in LSD field guidance.",
+  };
+
+  if (level === "severe") return [commonTopical, garlicOil, kadha];
+  if (level === "moderate") return [commonTopical, kadha];
+  if (level === "mild") return [commonTopical];
+  const anySkinFlag =
+    flags.discharge || flags.fever || flags.eatingLess || flags.milkReduced;
+  return anySkinFlag ? [commonTopical] : [];
+};
+
+// Try AI remedy generation via a backend proxy (never expose secrets on client).
+// Falls back to static remedies on any failure.
+const fetchAiRemedies = async (severity, symptoms) => {
+  if (!AI_REMEDY_URL) return null;
+  try {
+    const res = await fetch(AI_REMEDY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ severity, symptoms }),
+    });
+    if (!res.ok) throw new Error("AI remedy request failed");
+    const data = await res.json();
+    if (Array.isArray(data?.remedies) && data.remedies.length) return data.remedies;
+  } catch (err) {
+    console.warn("AI remedies unavailable, using static fallback.", err);
+  }
+  return null;
+};
+
 export default function UploadScan() {
   const navigate = useNavigate();
   const { cowId } = useParams();
   const { t } = useLanguage();
   const alertShown = useRef(false);
+  const pageTopRef = useRef(null);
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
@@ -30,7 +91,35 @@ export default function UploadScan() {
       setShowGuide(true);
       alertShown.current = true;
     }
+
+    // Prefill village from stored farmer location (set at sign-in)
+    const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+    const storedVillage = storedUser.location || storedUser.village;
+
+    if (storedVillage) {
+      setVillageName(storedVillage);
+    } else if (storedUser._id) {
+      (async () => {
+        try {
+          const res = await fetch(`${APP_API_BASE}/api/user/${storedUser._id}`);
+          const data = await res.json();
+          if (res.ok) {
+            const dbVillage = data.location || data.village || "";
+            setVillageName(dbVillage);
+            localStorage.setItem("user", JSON.stringify(data));
+          }
+        } catch (err) {
+          console.warn("Unable to fetch user location", err);
+        }
+      })();
+    }
   }, []);
+
+  useEffect(() => {
+    if (showGuide && pageTopRef.current) {
+      pageTopRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [showGuide]);
 
   const [images, setImages] = useState({
     side: null,
@@ -48,12 +137,28 @@ export default function UploadScan() {
     clear: false,
   });
 
+  const [earlySymptoms, setEarlySymptoms] = useState({
+    fever: false,
+    milkReduced: false,
+    eatingLess: false,
+    discharge: false,
+    vaccinated: false,
+  });
+  const [symptomsTouched, setSymptomsTouched] = useState(false);
+
+  const [villageName, setVillageName] = useState(() => {
+    const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+    return storedUser.location || storedUser.village || "";
+  });
+  const [animalAge, setAnimalAge] = useState("");
+
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState(null);
 
   const uploadedCount = Object.values(images).filter(Boolean).length;
   const checklistCompleted = Object.values(checklist).every(Boolean);
   const hasSideImage = Boolean(images.side);
+  const symptomsAnswered = symptomsTouched;
 
   const handleUpload = (e, part) => {
     const file = e.target.files[0];
@@ -72,8 +177,16 @@ export default function UploadScan() {
     setImages((prev) => ({ ...prev, [part]: null }));
   };
 
+  const handleChecklistSelectAll = () => {
+    setChecklist({ daylight: true, centered: true, clear: true });
+  };
+
   const handleScan = async () => {
     if (uploadedCount < 3 || !checklistCompleted || !hasSideImage) return;
+    if (!symptomsAnswered) {
+      setScanError("Please review early symptoms before scanning.");
+      return;
+    }
 
     setScanning(true);
     setScanError(null);
@@ -89,6 +202,9 @@ export default function UploadScan() {
       : URL.createObjectURL(uploadedFiles[0]);
 
     const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+    if (!villageName && (storedUser.location || storedUser.village)) {
+      setVillageName(storedUser.location || storedUser.village);
+    }
 
     try {
       // ── Step 1: Call real ML /predict endpoint ────────────────────────────
@@ -115,6 +231,12 @@ export default function UploadScan() {
       // { lsd_percent, avg_score, per_image, per_image_severity,
       //   severity, visibility_scores, validation_scores, ... }
 
+      // Prefer AI remedies if backend proxy is configured; otherwise static.
+      const aiRemedies = await fetchAiRemedies(mlData.severity, earlySymptoms);
+      const remedies = aiRemedies && aiRemedies.length
+        ? aiRemedies
+        : buildRemedies(mlData.severity, earlySymptoms);
+
       // ── Step 2: Try saving to backend (non-blocking) ──────────────────────
       let savedData = {};
       try {
@@ -126,6 +248,33 @@ export default function UploadScan() {
         saveForm.append("daylight", checklist.daylight);
         saveForm.append("centered", checklist.centered);
         saveForm.append("clear", checklist.clear);
+        saveForm.append("symptom_fever", earlySymptoms.fever);
+        saveForm.append("symptom_milkReduced", earlySymptoms.milkReduced);
+        saveForm.append("symptom_eatingLess", earlySymptoms.eatingLess);
+        saveForm.append("symptom_discharge", earlySymptoms.discharge);
+        saveForm.append("symptom_vaccinated", earlySymptoms.vaccinated);
+        saveForm.append("villageName", villageName);
+        saveForm.append("animalAge", animalAge);
+        // ML detail blobs as JSON strings so backend can parse
+        saveForm.append("per_image", JSON.stringify(mlData.per_image || []));
+        saveForm.append(
+          "per_image_severity",
+          JSON.stringify(mlData.per_image_severity || [])
+        );
+        saveForm.append(
+          "visibility_scores",
+          JSON.stringify(mlData.visibility_scores || [])
+        );
+        saveForm.append(
+          "reportDate",
+          savedData.reportDate ||
+            new Date().toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })
+        );
+        saveForm.append("remedies", JSON.stringify(remedies));
 
         imageSlots.forEach(({ key }) => {
           if (images[key]) saveForm.append(key, images[key]);
@@ -162,7 +311,21 @@ export default function UploadScan() {
             month: "short",
             year: "numeric",
           }),
-        village: savedData.village || storedUser.village || "Unknown",
+        village:
+          savedData.village ||
+          storedUser.village ||
+          storedUser.location ||
+          "Unknown",
+        villageName: villageName || savedData.villageName,
+        animalAge: animalAge || savedData.animalAge,
+        earlySymptoms: {
+          fever: earlySymptoms.fever,
+          milkReduced: earlySymptoms.milkReduced,
+          eatingLess: earlySymptoms.eatingLess,
+          discharge: earlySymptoms.discharge,
+          vaccinated: earlySymptoms.vaccinated,
+        },
+        remedies,
         preview: previewUrl,
         ownerName: storedUser.name || "",
       };
@@ -176,7 +339,7 @@ export default function UploadScan() {
   };
 
   return (
-    <div style={styles.container}>
+    <div style={styles.container} ref={pageTopRef}>
       <div style={styles.hero}>
         <button style={styles.backBtn} onClick={() => navigate(-1)}>
           ←
@@ -239,6 +402,13 @@ export default function UploadScan() {
 
       <div style={styles.card}>
         <div style={styles.cardTitle}>{t("uploadScan.checklist")}</div>
+        <button
+          type="button"
+          style={styles.selectAllBtn}
+          onClick={handleChecklistSelectAll}
+        >
+          Select all
+        </button>
 
         <label style={styles.checkRow}>
           <span style={styles.checkText}>{t("uploadScan.daylight")}</span>
@@ -274,6 +444,94 @@ export default function UploadScan() {
         </label>
       </div>
 
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>
+          {t("uploadScan.earlySymptoms", "Early Symptoms")}
+        </div>
+
+        <SymptomRow
+          label={t("uploadScan.fever", "Fever?")}
+          checked={earlySymptoms.fever}
+          onChange={(val) => {
+            setSymptomsTouched(true);
+            setEarlySymptoms((prev) => ({ ...prev, fever: val }));
+          }}
+        />
+        <SymptomRow
+          label={t("uploadScan.milkReduced", "Milk reduced?")}
+          checked={earlySymptoms.milkReduced}
+          onChange={(val) => {
+            setSymptomsTouched(true);
+            setEarlySymptoms((prev) => ({ ...prev, milkReduced: val }));
+          }}
+        />
+        <SymptomRow
+          label={t("uploadScan.eatingLess", "Eating less?")}
+          checked={earlySymptoms.eatingLess}
+          onChange={(val) => {
+            setSymptomsTouched(true);
+            setEarlySymptoms((prev) => ({ ...prev, eatingLess: val }));
+          }}
+        />
+        <SymptomRow
+          label={t("uploadScan.discharge", "Eye / nose discharge?")}
+          checked={earlySymptoms.discharge}
+          onChange={(val) => {
+            setSymptomsTouched(true);
+            setEarlySymptoms((prev) => ({ ...prev, discharge: val }));
+          }}
+        />
+        <SymptomRow
+          label={t("uploadScan.vaccinated", "Vaccinated?")}
+          checked={earlySymptoms.vaccinated}
+          onChange={(val) => {
+            setSymptomsTouched(true);
+            setEarlySymptoms((prev) => ({ ...prev, vaccinated: val }));
+          }}
+        />
+
+        <div style={styles.fieldGroup}>
+          <label style={styles.fieldLabel}>
+            {t("uploadScan.villageName", "Village Name")}
+          </label>
+          <div style={styles.inputWrapper}>
+            <input
+              type="text"
+              value={villageName}
+              readOnly
+              placeholder={t("uploadScan.villagePlaceholder", "Auto-filled from profile")}
+              style={styles.textInput}
+            />
+          </div>
+        </div>
+
+        <div style={styles.fieldGroup}>
+          <label style={styles.fieldLabel}>
+            {t("uploadScan.animalAge", "Animal Age")}
+          </label>
+          <div style={styles.selectWrapper}>
+            <select
+              value={animalAge}
+              onChange={(e) => setAnimalAge(e.target.value)}
+              style={styles.select}
+            >
+              <option value="">
+                {t("uploadScan.selectAge", "Select age")}
+              </option>
+              <option value="young_cow">
+                {t("uploadScan.age.youngCow", "Young Cow (0-5 years)")}
+              </option>
+              <option value="adult_cow">
+                {t("uploadScan.age.adultCow", "Adult Cow (5-12 years)")}
+              </option>
+              <option value="aged_cow">
+                {t("uploadScan.age.agedCow", "Aged Cow (12-20 years)")}
+              </option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <div style={styles.counterCard}>
         {t(
           "uploadScan.uploadedCounter",
@@ -285,25 +543,33 @@ export default function UploadScan() {
       {scanError && <div style={styles.errorCard}>{scanError}</div>}
 
       <button
-        style={{
-          ...styles.uploadBtn,
-          background:
-            uploadedCount >= 3 && checklistCompleted && hasSideImage
-              ? "linear-gradient(135deg, #219653 0%, #34b566 100%)"
-              : "#d1d5db",
-          cursor:
-            uploadedCount >= 3 && checklistCompleted && hasSideImage && !scanning
-              ? "pointer"
-              : "not-allowed",
-        }}
-        disabled={
-          scanning ||
-          uploadedCount < 3 ||
-          !checklistCompleted ||
-          !hasSideImage
-        }
-        onClick={handleScan}
-      >
+          style={{
+            ...styles.uploadBtn,
+            background:
+              uploadedCount >= 3 &&
+              checklistCompleted &&
+              hasSideImage &&
+              symptomsAnswered
+                ? "linear-gradient(135deg, #219653 0%, #34b566 100%)"
+                : "#d1d5db",
+            cursor:
+              uploadedCount >= 3 &&
+              checklistCompleted &&
+              hasSideImage &&
+              !scanning &&
+              symptomsAnswered
+                ? "pointer"
+                : "not-allowed",
+          }}
+          disabled={
+            scanning ||
+            uploadedCount < 3 ||
+            !checklistCompleted ||
+            !hasSideImage ||
+            !symptomsAnswered
+          }
+          onClick={handleScan}
+        >
         {scanning ? (
           <span style={styles.scanningInner}>
             <span style={styles.spinner} />
@@ -413,6 +679,20 @@ function UploadTile({ title, optional, image, onChange, onDrop, onRemove, onPrev
         )}
       </label>
     </div>
+  );
+}
+
+function SymptomRow({ label, checked, onChange }) {
+  return (
+    <label style={styles.symptomRow}>
+      <span style={styles.symptomLabel}>{label}</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        style={styles.switch}
+      />
+    </label>
   );
 }
 
@@ -595,6 +875,30 @@ const styles = {
     color: "var(--text)",
   },
 
+  symptomRow: {
+    display: "grid",
+    gridTemplateColumns: "1fr 40px",
+    alignItems: "center",
+    background: "var(--background)",
+    padding: "14px 16px",
+    borderRadius: "16px",
+    marginBottom: "10px",
+    fontSize: "14px",
+    border: "1px solid var(--app-border)",
+  },
+
+  symptomLabel: {
+    fontWeight: "700",
+    color: "var(--text)",
+  },
+
+  switch: {
+    width: "38px",
+    height: "22px",
+    accentColor: "var(--success-text, #2f9e62)",
+    cursor: "pointer",
+  },
+
   counterCard: {
     textAlign: "center",
     marginBottom: "12px",
@@ -625,6 +929,17 @@ const styles = {
     fontWeight: "700",
     color: "white",
     transition: "opacity 0.2s",
+  },
+  selectAllBtn: {
+    marginTop: "8px",
+    marginBottom: "12px",
+    padding: "10px 12px",
+    borderRadius: "12px",
+    border: "1px solid var(--app-border)",
+    background: "var(--background)",
+    color: "var(--text)",
+    fontWeight: "700",
+    cursor: "pointer",
   },
 
   scanningInner: {
@@ -716,5 +1031,51 @@ const styles = {
     color: "white",
     fontWeight: "700",
     cursor: "pointer",
+  },
+
+  fieldGroup: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+    marginTop: "12px",
+  },
+
+  fieldLabel: {
+    fontSize: "13px",
+    fontWeight: "700",
+    color: "var(--text)",
+  },
+
+  inputWrapper: {
+    background: "var(--background)",
+    borderRadius: "14px",
+    border: "1px solid var(--app-border)",
+    padding: "10px 12px",
+  },
+
+  textInput: {
+    width: "100%",
+    border: "none",
+    outline: "none",
+    background: "transparent",
+    color: "var(--text)",
+    fontSize: "14px",
+  },
+
+  selectWrapper: {
+    borderRadius: "14px",
+    border: "1px solid var(--app-border)",
+    background: "var(--background)",
+    padding: "0 10px",
+  },
+
+  select: {
+    width: "100%",
+    height: "40px",
+    border: "none",
+    outline: "none",
+    background: "transparent",
+    color: "var(--text)",
+    fontSize: "14px",
   },
 };

@@ -21,12 +21,14 @@ import UploadScan from "./pages/UploadScan";
 import ScanResult from "./pages/ScanResult";   // ← ADDED
 import CowsPage from "./pages/CowsPage";
 import CowDetails from "./pages/CowDetails";
+import CowReports from "./pages/CowReports";
 import DiseaseInfo from "./pages/DiseaseInfo";
 import EditProfile from "./pages/EditProfile";
 import VaccinationTracker from "./pages/VaccinationTracker";
 import ScannerHelp from "./pages/ScannerHelp";
 import ContactSupport from "./pages/ContactSupport";
 import AboutLSDGuard from "./pages/AboutLSDGuard";
+import PastHistory from "./pages/PastHistory";
 import { LanguageProvider } from "./context/LanguageProvider";
 import { useLanguage } from "./context/useLanguage";
 
@@ -192,12 +194,14 @@ function AppRoutes({ setTheme }) {
       <Route path="/scan-result/:cowId" element={<ScanResult />} />  {/* ← ADDED */}
       <Route path="/cows" element={<CowsPage />} />
       <Route path="/cow/:id" element={<CowDetails />} />
+      <Route path="/cow/:id/reports" element={<CowReports />} />
       <Route path="/disease-info" element={<DiseaseInfo />} />
       <Route path="/edit-profile" element={<EditProfile />} />
       <Route path="/vaccination" element={<VaccinationTracker />} />
       <Route path="/help/scanner" element={<ScannerHelp />} />
       <Route path="/help/contact" element={<ContactSupport />} />
       <Route path="/help/about" element={<AboutLSDGuard />} />
+      <Route path="/past-history" element={<PastHistory />} />
     </Routes>
   );
 

@@ -141,6 +141,15 @@ router.get("/user/:userId", async (req, res) => {
   try {
     console.log("📥 Fetching cows for:", req.params.userId);
     const cows = await Cow.find({ owner: req.params.userId });
+    // Backfill doctorReports with existing healthReport if missing
+    const saveOps = [];
+    cows.forEach((c) => {
+      if (c.healthReport && (!Array.isArray(c.doctorReports) || c.doctorReports.length === 0)) {
+        c.doctorReports = [c.healthReport];
+        saveOps.push(c.save());
+      }
+    });
+    if (saveOps.length) await Promise.all(saveOps);
     res.status(200).json(cows);
   } catch (err) {
     console.error("❌ FETCH ERROR:", err);
@@ -153,12 +162,103 @@ router.get("/:id", async (req, res) => {
   try {
     const cow = await Cow.findById(req.params.id);
     if (!cow) return res.status(404).json({ message: "Cow not found" });
+    if (cow.healthReport && (!Array.isArray(cow.doctorReports) || cow.doctorReports.length === 0)) {
+      cow.doctorReports = [cow.healthReport];
+      await cow.save();
+    }
     res.json(cow);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
+
+/* ================= UPLOAD/ADD DOCTOR REPORT ================= */
+router.post(
+  "/:id/report",
+  upload.fields([
+    { name: "report", maxCount: 1 },
+    { name: "healthReport", maxCount: 1 },
+    { name: "file", maxCount: 1 },
+  ]),
+  async (req, res) => {
+    try {
+      const cow = await Cow.findById(req.params.id);
+      if (!cow) return res.status(404).json({ message: "Cow not found" });
+
+      const fileField =
+        req.files?.report?.[0] ||
+        req.files?.healthReport?.[0] ||
+        req.files?.file?.[0];
+
+      if (!fileField) {
+        return res.status(400).json({ message: "No report file provided" });
+      }
+
+      const filename = fileField.filename;
+      cow.healthReport = filename; // keep last uploaded as primary
+      if (!Array.isArray(cow.doctorReports)) cow.doctorReports = [];
+      // seed with previous primary if missing
+      if (cow.healthReport && !cow.doctorReports.includes(cow.healthReport)) {
+        cow.doctorReports.push(cow.healthReport);
+      }
+      if (!cow.doctorReports.includes(filename)) {
+        cow.doctorReports.push(filename);
+      }
+      await cow.save();
+
+      res.status(200).json({
+        message: "Report uploaded",
+        healthReport: cow.healthReport,
+        doctorReports: cow.doctorReports,
+      });
+    } catch (err) {
+      console.error("UPLOAD REPORT ERROR:", err);
+      res
+        .status(500)
+        .json({ message: "Failed to upload report", error: err.message });
+    }
+  },
+);
+
+async function deleteReport(req, res) {
+  try {
+    const cow = await Cow.findById(req.params.id);
+    if (!cow) return res.status(404).json({ message: "Cow not found" });
+
+    const filename = String(
+      req.query.filename || req.body?.filename || cow.healthReport || "",
+    ).trim();
+    if (!filename) {
+      return res.status(400).json({ message: "No report available to delete" });
+    }
+
+    const currentReports = Array.isArray(cow.doctorReports)
+      ? cow.doctorReports.filter(Boolean)
+      : [];
+
+    cow.doctorReports = currentReports.filter((report) => report !== filename);
+
+    if (cow.healthReport === filename) {
+      cow.healthReport = cow.doctorReports[0] || null;
+    }
+
+    await cow.save();
+
+    res.status(200).json({
+      message: "Report deleted",
+      healthReport: cow.healthReport,
+      doctorReports: cow.doctorReports,
+    });
+  } catch (err) {
+    console.error("DELETE REPORT ERROR:", err);
+    res.status(500).json({ message: "Failed to delete report", error: err.message });
+  }
+}
+
+/* ================= DELETE CURRENT/SELECTED REPORT ================= */
+router.delete("/:id/report", deleteReport);
+router.post("/:id/report/delete", deleteReport);
 
 /* ================= SCHEDULE VACCINATION ================= */
 // Now accepts full vaccinationSlots array as well as legacy fields

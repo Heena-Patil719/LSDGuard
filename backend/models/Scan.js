@@ -18,6 +18,11 @@ type:Number,
 default:0
 },
 
+avg_score:{
+type:Number,
+default:0
+},
+
 severity:{
 type:String,
 default:"None"
@@ -26,6 +31,26 @@ default:"None"
 daylight:Boolean,
 centered:Boolean,
 clear:Boolean,
+
+ // Early symptoms (booleans)
+ symptom_fever: { type: Boolean, default: false },
+ symptom_milkReduced: { type: Boolean, default: false },
+ symptom_eatingLess: { type: Boolean, default: false },
+ symptom_discharge: { type: Boolean, default: false },
+ symptom_vaccinated: { type: Boolean, default: false },
+
+// Farmer meta
+villageName: { type: String, default: "" },
+animalAge: { type: String, default: "" },
+
+// ML detail
+per_image: { type: [Number], default: [] },
+per_image_severity: { type: [String], default: [] },
+visibility_scores: { type: [mongoose.Schema.Types.Mixed], default: [] },
+reportDate: { type: String, default: "" },
+
+// Generated PDF report filename
+reportFile: { type: String, default: "" },
 
 createdAt:{
 type:Date,

@@ -107,7 +107,7 @@ export default function AddCow() {
           Swal.fire({
             icon: "warning",
             title: t("addCow.pendingDateRequiredTitle"),
-            text: `Please fill date & time for Vaccination ${i + 1}`,
+            text: `Please fill date & time for LSD vaccination ${i + 1}`,
             confirmButtonColor: "#2fb765",
           });
           return;
@@ -116,7 +116,7 @@ export default function AddCow() {
           Swal.fire({
             icon: "warning",
             title: t("addCow.doctorRequiredTitle"),
-            text: `Please fill doctor name for Vaccination ${i + 1}`,
+            text: `Please fill doctor name for LSD vaccination ${i + 1}`,
             confirmButtonColor: "#2fb765",
           });
           return;
@@ -290,16 +290,18 @@ export default function AddCow() {
         </div>
 
         {/* ── STEP 3 · Vaccination History ── */}
-        <StepLabel number="3" title="Vaccination History" />
+        <StepLabel number="3" title="Lumpy Skin Disease Vaccination History" />
 
         {/* --- A. Vaccinations Done --- */}
         <div style={styles.card}>
-          <p style={styles.label}>Number of Vaccinations Done</p>
-          <p style={styles.subText}>Total vaccinations this cow has already received.</p>
+          <p style={styles.label}>Has this cow received LSD vaccination before?</p>
+          <p style={styles.subText}>
+            Enter how many Lumpy Skin Disease vaccine doses this cow has already received. Use 0 if the cow has never been vaccinated for LSD before.
+          </p>
           <input
             type="number"
             min="0"
-            placeholder="e.g. 5"
+            placeholder="e.g. 0 if never vaccinated, 1 if vaccinated once"
             style={styles.input}
             value={form.vaccinationsDone}
             onChange={(e) => setForm({ ...form, vaccinationsDone: e.target.value })}
@@ -307,12 +309,12 @@ export default function AddCow() {
         </div>
 
         {/* ── STEP 4 · Vaccinations To Be Done (Upcoming) ── */}
-        <StepLabel number="4" title="Vaccinations To Be Done" />
+        <StepLabel number="4" title="Upcoming LSD Vaccinations" />
 
         <div style={styles.card}>
-          <p style={styles.label}>Number of Upcoming Vaccinations</p>
+          <p style={styles.label}>How many LSD vaccinations are planned next?</p>
           <p style={styles.subText}>
-            Vaccinations planned for the future. A schedule card will appear for each one.
+            Add future Lumpy Skin Disease vaccination doses that are already planned. A schedule card will appear for each one.
           </p>
           <input
             type="number"
@@ -334,7 +336,7 @@ export default function AddCow() {
           <div key={"tbd-" + i} style={styles.vacSlotCard}>
             <div style={styles.vacSlotHeader}>
               <div style={styles.vacSlotBadge}>📅 Upcoming Vaccination {i + 1} of {toBeDoneCount}</div>
-              <p style={styles.vacSlotHint}>Set the scheduled date, time and doctor</p>
+              <p style={styles.vacSlotHint}>Set the scheduled LSD vaccination date, time and doctor</p>
             </div>
             <div style={styles.slotRow}>
               <div style={styles.slotField}>
@@ -370,12 +372,12 @@ export default function AddCow() {
         ))}
 
         {/* ── STEP 5 · Pending Vaccinations (Missed / Overdue) ── */}
-        <StepLabel number="5" title="Pending Vaccinations (Missed)" />
+        <StepLabel number="5" title="Pending LSD Vaccinations (Missed)" />
 
         <div style={styles.card}>
-          <p style={styles.label}>Number of Missed / Overdue Vaccinations</p>
+          <p style={styles.label}>How many LSD vaccinations were missed or are overdue?</p>
           <p style={styles.subText}>
-            Vaccinations the farmer missed or skipped. These are overdue and need to be rescheduled.
+            Enter missed or overdue Lumpy Skin Disease vaccine doses. These need to be rescheduled.
           </p>
           <input
             type="number"
@@ -397,7 +399,7 @@ export default function AddCow() {
           <div key={"pending-" + i} style={styles.vacSlotCardWarn}>
             <div style={styles.vacSlotHeader}>
               <div style={styles.vacSlotBadgeWarn}>⚠️ Missed Vaccination {i + 1} of {pendingCount}</div>
-              <p style={styles.vacSlotHint}>Enter the originally scheduled date, time and doctor</p>
+              <p style={styles.vacSlotHint}>Enter the originally scheduled LSD vaccination date, time and doctor</p>
             </div>
             <div style={styles.slotRow}>
               <div style={styles.slotField}>
