@@ -30,7 +30,7 @@ role:user.role || "Farmer"
 });
 
 if(user.profileImage){
-setPreview(`http://localhost:5000/uploads/${user.profileImage}`);
+setPreview(`http://localhost:3000/uploads/${user.profileImage}`);
 }
 
 }
@@ -57,7 +57,7 @@ const handleSave = async () => {
 
   try{
 
-    const res = await fetch(`http://localhost:5000/api/user/update/${user._id}`,{
+    const res = await fetch(`http://localhost:3000/api/user/update/${user._id}`,{
       method:"PUT",
       body:formData
     });

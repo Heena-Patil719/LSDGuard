@@ -13,6 +13,16 @@ back:String,
 legs:String,
 under:String,
 
+lsd_percent:{
+type:Number,
+default:0
+},
+
+severity:{
+type:String,
+default:"None"
+},
+
 daylight:Boolean,
 centered:Boolean,
 clear:Boolean,

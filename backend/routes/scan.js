@@ -40,6 +40,9 @@ back:req.files?.back?.[0]?.filename || null,
 legs:req.files?.legs?.[0]?.filename || null,
 under:req.files?.under?.[0]?.filename || null,
 
+lsd_percent:Number(req.body.lsd_percent || 0),
+severity:req.body.severity || "None",
+
 daylight:req.body.daylight,
 centered:req.body.centered,
 clear:req.body.clear
@@ -50,7 +53,8 @@ await scan.save();
 
 res.json({
 success:true,
-message:"Scan saved successfully"
+message:"Scan saved successfully",
+scan
 });
 
 }catch(err){

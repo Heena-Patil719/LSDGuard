@@ -16,7 +16,7 @@ export default function CowsPage() {
 
       const parsedUser = JSON.parse(storedUser);
 
-      fetch(`http://localhost:5000/api/cow/user/${parsedUser._id}`)
+      fetch(`http://localhost:3000/api/cow/user/${parsedUser._id}`)
         .then(res => res.json())
         .then(data => setCows(data));
 
@@ -42,7 +42,7 @@ export default function CowsPage() {
 
     try {
 
-      const res = await fetch(`http://localhost:5000/api/cow/${cowId}`, {
+      const res = await fetch(`http://localhost:3000/api/cow/${cowId}`, {
         method: "DELETE"
       });
 
@@ -193,7 +193,7 @@ flexShrink: 0
 {cow.photo ? (
 
 <img
-src={`http://localhost:5000/uploads/${encodeURIComponent(cow.photo)}`}
+src={`http://localhost:3000/uploads/${encodeURIComponent(cow.photo)}`}
 alt={cow.cowName}
 style={{
 width: "100%",

@@ -39,7 +39,7 @@ export default function CowDetails() {
 
     try {
 
-      await fetch(`http://localhost:5000/api/scan/${scanId}`, {
+      await fetch(`http://localhost:3000/api/scan/${scanId}`, {
         method: "DELETE"
       });
 
@@ -135,7 +135,7 @@ export default function CowDetails() {
             <p>
               <b>Health Report:</b>{" "}
               <a
-                href={`http://localhost:5000/uploads/${cow.healthReport}`}
+                href={`http://localhost:3000/uploads/${cow.healthReport}`}
                 target="_blank"
                 rel="noreferrer"
                 style={{
@@ -155,7 +155,7 @@ export default function CowDetails() {
         {/* Cow Image */}
         {cow.photo && (
           <img
-            src={`http://localhost:5000/uploads/${cow.photo}`}
+            src={`http://localhost:3000/uploads/${cow.photo}`}
             alt="Cow"
             style={{
               width: "95px",

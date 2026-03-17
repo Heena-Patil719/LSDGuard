@@ -1,16 +1,38 @@
-const API = "http://localhost:5000/api";
+const ML_API_URL = "http://localhost:8000";
+const NODE_API_URL = "http://localhost:3000/api";
 
-export const getCows = async () => {
-  const res = await fetch(`${API}/cow`);
-  return res.json();
-};
+export async function predictLSD(image1, image2, image3) {
+  const formData = new FormData();
+  formData.append("image1", image1);
+  formData.append("image2", image2);
+  formData.append("image3", image3);
 
-export const getCow = async (id) => {
-  const res = await fetch(`${API}/cow/${id}`);
-  return res.json();
-};
+  const response = await fetch(`${ML_API_URL}/predict`, {
+    method: "POST",
+    body: formData,
+  });
 
-export const getCowScans = async (cowId) => {
-  const res = await fetch(`${API}/scan/cow/${cowId}`);
-  return res.json();
-};
+  if (!response.ok) throw new Error("Prediction failed");
+  return response.json();
+  // Returns: { lsd_percent, per_image: [%, %, %], severity }
+}
+
+export async function getCow(cowId) {
+  const response = await fetch(`${NODE_API_URL}/cow/${cowId}`);
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch cow");
+  }
+
+  return response.json();
+}
+
+export async function getCowScans(cowId) {
+  const response = await fetch(`${NODE_API_URL}/scan/cow/${cowId}`);
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch cow scans");
+  }
+
+  return response.json();
+}

@@ -1,6 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+const getCowPhotoSrc = (photo) => {
+  if (!photo) {
+    return "";
+  }
+
+  if (photo.startsWith("http://") || photo.startsWith("https://")) {
+    return photo;
+  }
+
+  return `http://localhost:3000/uploads/${encodeURIComponent(photo)}`;
+};
+
 if (typeof document !== "undefined") {
   const style = document.createElement("style");
   style.innerHTML = `
@@ -21,20 +33,33 @@ if (typeof document !== "undefined") {
 export default function ViewAllCows({ onClose }) {
   const [cows, setCows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [brokenImages, setBrokenImages] = useState({});
   const navigate = useNavigate();
 
   useEffect(() => {
-    const user = JSON.parse(localStorage.getItem("user"));
+    const storedUser = localStorage.getItem("user");
 
-    if (!user?._id) return;
+    if (!storedUser) {
+      setLoading(false);
+      return;
+    }
 
-    fetch(`http://localhost:5000/api/cow/user/${user._id}`)
+    const user = JSON.parse(storedUser);
+
+    if (!user || !user._id) {
+      setLoading(false);
+      return;
+    }
+
+    fetch(`http://localhost:3000/api/cow/user/${user._id}`)
       .then((res) => res.json())
       .then((data) => {
+        console.log("Cows from API:", data);
         setCows(Array.isArray(data) ? data : []);
         setLoading(false);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.log("Fetch error:", err);
         setCows([]);
         setLoading(false);
       });
@@ -44,7 +69,7 @@ export default function ViewAllCows({ onClose }) {
     <div style={styles.overlay}>
       <div style={styles.popup}>
         <div style={styles.header}>
-          <h2 style={styles.title}>🐄 My Cows</h2>
+          <h2 style={styles.title}>My Cows</h2>
           <button style={styles.closeBtn} onClick={onClose}>
             ←
           </button>
@@ -56,7 +81,7 @@ export default function ViewAllCows({ onClose }) {
           <div style={styles.emptyBox}>
             <p>No cows added yet</p>
             <button style={styles.addBtn} onClick={() => navigate("/add-cow")}>
-              ➕ Add Cow
+              Add Cow
             </button>
           </div>
         ) : (
@@ -64,11 +89,14 @@ export default function ViewAllCows({ onClose }) {
             {cows.map((cow) => (
               <div key={cow._id} style={styles.card}>
                 <div style={styles.avatar}>
-                  {cow.photo ? (
+                  {cow.photo && !brokenImages[cow._id] ? (
                     <img
-                      src={`http://localhost:5000/uploads/${cow.photo}`}
-                      alt="cow"
+                      src={getCowPhotoSrc(cow.photo)}
+                      alt={cow.cowName || "cow"}
                       style={styles.avatarImg}
+                      onError={() =>
+                        setBrokenImages((prev) => ({ ...prev, [cow._id]: true }))
+                      }
                     />
                   ) : cow.gender === "Female" ? (
                     "🐄"
@@ -82,9 +110,9 @@ export default function ViewAllCows({ onClose }) {
 
                   <div style={styles.infoRow}>
                     <span>
-                      🎂 {cow.ageYears}y {cow.ageMonths}m
+                      Age: {cow.ageYears}y {cow.ageMonths}m
                     </span>
-                    <span>⚥ {cow.gender}</span>
+                    <span>{cow.gender}</span>
                   </div>
                 </div>
               </div>
@@ -121,7 +149,7 @@ const styles = {
     display: "flex",
     animation: "slideUp 0.3s ease",
     flexDirection: "column",
-    color: "var(--text)"
+    color: "var(--text)",
   },
 
   header: {
@@ -145,7 +173,7 @@ const styles = {
     padding: "6px 10px",
     cursor: "pointer",
     fontSize: "14px",
-    color: "var(--text)"
+    color: "var(--text)",
   },
 
   list: {
@@ -167,6 +195,7 @@ const styles = {
     width: "50px",
     height: "50px",
     borderRadius: "15px",
+    overflow: "hidden",
     background: "#dcfce7",
     display: "flex",
     alignItems: "center",

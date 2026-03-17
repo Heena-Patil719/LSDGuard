@@ -35,7 +35,7 @@ return (
 {user?.profileImage ? (
 
 <img
-src={`http://localhost:5000/uploads/${user.profileImage}`}
+src={`http://localhost:3000/uploads/${user.profileImage}`}
 alt="profile"
 style={styles.avatarImg}
 />

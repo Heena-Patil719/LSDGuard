@@ -57,7 +57,7 @@ export default function AddCow() {
       formData.append("healthReport", report);
     }
 
-    const response = await fetch("http://localhost:5000/api/cow/add", {
+    const response = await fetch("http://localhost:3000/api/cow/add", {
       method: "POST",
       body: formData,
     });

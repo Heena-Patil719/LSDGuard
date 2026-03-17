@@ -15,7 +15,7 @@ export default function CowCard({ cow }) {
 
       {cow.photo && (
         <img
-          src={`http://localhost:5000/uploads/${cow.photo}`}
+          src={`http://localhost:3000/uploads/${cow.photo}`}
           width="150"
         />
       )}

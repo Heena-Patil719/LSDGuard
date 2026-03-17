@@ -20,6 +20,7 @@ import CowsPage from "./pages/CowsPage";
 import CowDetails from "./pages/CowDetails";
 import DiseaseInfo from "./pages/DiseaseInfo";
 import EditProfile from "./pages/EditProfile";
+import ScanResult from "./pages/ScanResult";
 
 function Landing() {
   const navigate = useNavigate();
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="/add-cow" element={<AddCow />} />
         
         <Route path="/scan/:cowId" element={<UploadScan />} />
+        <Route path="/scan-result/:cowId" element={<ScanResult />} />
 
         <Route path="/cows" element={<CowsPage />} />
         

@@ -1,5 +1,17 @@
 import { useState } from "react";
 
+const getScanImageSrc = (src) => {
+  if (!src) {
+    return "";
+  }
+
+  if (src.startsWith("http://") || src.startsWith("https://")) {
+    return src;
+  }
+
+  return `http://localhost:3000/uploads/${encodeURIComponent(src)}`;
+};
+
 export default function ScanCard({ scan, onDelete }) {
 
   const [selectedImage, setSelectedImage] = useState(null);
@@ -11,6 +23,11 @@ export default function ScanCard({ scan, onDelete }) {
     { src: scan.legsImage || scan.legs, label: "Legs" },
     { src: scan.underImage || scan.under, label: "Under Belly" }
   ].filter(img => img.src);
+
+  const percent =
+    typeof scan.lsd_percent === "number"
+      ? Math.round(scan.lsd_percent)
+      : null;
 
   return (
 
@@ -77,6 +94,47 @@ export default function ScanCard({ scan, onDelete }) {
 
       </div>
 
+      {(percent !== null || scan.severity) && (
+        <div
+          style={{
+            display: "flex",
+            gap: "10px",
+            marginBottom: "12px",
+            flexWrap: "wrap"
+          }}
+        >
+          {percent !== null && (
+            <span
+              style={{
+                background: "#1d4ed8",
+                color: "white",
+                padding: "6px 10px",
+                borderRadius: "999px",
+                fontSize: "12px",
+                fontWeight: "700"
+              }}
+            >
+              LSD Risk {percent}%
+            </span>
+          )}
+
+          {scan.severity && (
+            <span
+              style={{
+                background: "#334155",
+                color: "#e2e8f0",
+                padding: "6px 10px",
+                borderRadius: "999px",
+                fontSize: "12px",
+                fontWeight: "700"
+              }}
+            >
+              {scan.severity}
+            </span>
+          )}
+        </div>
+      )}
+
 
       {/* IMAGES */}
 
@@ -95,7 +153,7 @@ export default function ScanCard({ scan, onDelete }) {
             <div key={index} style={{ textAlign: "center" }}>
 
               <img
-                src={`http://localhost:5000/uploads/${encodeURIComponent(img.src)}`}
+                src={getScanImageSrc(img.src)}
                 alt={img.label}
                 style={{
                   width: "100%",
@@ -106,9 +164,7 @@ export default function ScanCard({ scan, onDelete }) {
                   cursor: "pointer"
                 }}
                 onClick={() =>
-                  setSelectedImage(
-                    `http://localhost:5000/uploads/${encodeURIComponent(img.src)}`
-                  )
+                  setSelectedImage(getScanImageSrc(img.src))
                 }
               />
 

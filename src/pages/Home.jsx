@@ -25,9 +25,10 @@ const parsedUser = JSON.parse(storedUser);
 setUser(parsedUser);        // added
 setUserName(parsedUser.name);
 
-fetch(`http://localhost:5000/api/cow/user/${parsedUser._id}`)
+fetch(`http://localhost:3000/api/cow/user/${parsedUser._id}`)
 .then((res) => res.json())
 .then((data) => {
+  console.log("Cows from API:", data);   // ADD THIS
 setCows(Array.isArray(data) ? data : []);
 })
 .catch(() => {
@@ -101,7 +102,7 @@ setSelectedCow(cow);
 <div style={styles.cowHeader}>
 
 <img
-src={`http://localhost:5000/uploads/${selectedCow?.photo || "default.jpg"}`}
+src={`http://localhost:3000/uploads/${selectedCow?.photo || "default.jpg"}`}
 alt="cow"
 style={styles.cowAvatar}
 />
