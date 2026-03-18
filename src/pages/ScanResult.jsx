@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 const severityPalette = {
@@ -14,21 +15,18 @@ const buildDetectedSigns = (severity) => {
       "Urgent isolation recommended",
     ];
   }
-
   if (severity === "Moderate") {
     return [
       "Elevated body temperature reported",
       "Significant milk production drop",
     ];
   }
-
   if (severity === "Mild") {
     return [
       "Early skin changes may be present",
       "Continue monitoring for fever or nodules",
     ];
   }
-
   return [
     "No obvious lumpy skin disease pattern detected",
     "Keep observing the cow over the next few days",
@@ -39,14 +37,47 @@ export default function ScanResult() {
   const navigate = useNavigate();
   const location = useLocation();
   const { cowId } = useParams();
+  const reportRef = useRef(null);
 
   const state = location.state || {};
-  const result = state.result;
-  const previewImage = state.previewImage;
+
+  const lsd_percent = state.lsd_percent;
+  const severity = state.severity;
+  const previewImage = state.preview;
   const reportDate = state.reportDate || new Date().toLocaleDateString();
   const village = state.village || "Unknown";
 
-  if (!result) {
+  const handleDownloadPDF = async () => {
+    const element = reportRef.current;
+    if (!element) return;
+
+    const [html2canvasModule, jsPDFModule] = await Promise.all([
+      import("html2canvas"),
+      import("jspdf"),
+    ]);
+
+    const html2canvas = html2canvasModule.default;
+    const { jsPDF } = jsPDFModule;
+
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#f7f8fb",
+    });
+
+    const imgData = canvas.toDataURL("image/png");
+    const pdf = new jsPDF({
+      orientation: "portrait",
+      unit: "px",
+      format: [canvas.width / 2, canvas.height / 2],
+    });
+
+    pdf.addImage(imgData, "PNG", 0, 0, canvas.width / 2, canvas.height / 2);
+    pdf.save(`animal-report-${cowId || "scan"}.pdf`);
+  };
+
+  // If no ML data at all, show fallback
+  if (lsd_percent === undefined || lsd_percent === null) {
     return (
       <div style={styles.page}>
         <div style={styles.card}>
@@ -65,90 +96,102 @@ export default function ScanResult() {
     );
   }
 
-  const palette = severityPalette[result.severity] || severityPalette.None;
-  const riskPercent = Math.round(Number(result.lsd_percent) || 0);
-  const detectedSigns = buildDetectedSigns(result.severity);
+  const palette = severityPalette[severity] || severityPalette.None;
+  const riskPercent = Math.round(Number(lsd_percent) || 0);
+  const detectedSigns = buildDetectedSigns(severity);
 
   return (
     <div style={styles.page}>
-      <div style={styles.card}>
-        <div style={styles.reportTitle}>Animal Report</div>
+      {/* ── Everything inside this ref gets captured as PDF ── */}
+      <div ref={reportRef}>
+        <div style={styles.card}>
+          <div style={styles.reportTitle}>Animal Report</div>
 
-        <div style={styles.metaGrid}>
-          <div style={styles.metaBox}>
-            <span style={styles.metaLabel}>Date</span>
-            <strong style={styles.metaValue}>{reportDate}</strong>
-          </div>
-          <div style={styles.metaBox}>
-            <span style={styles.metaLabel}>Village</span>
-            <strong style={styles.metaValue}>{village}</strong>
-          </div>
-        </div>
-
-        {previewImage && (
-          <div style={styles.imagePanel}>
-            <img src={previewImage} alt="Scanned cow" style={styles.image} />
-          </div>
-        )}
-
-        <div style={styles.riskPanel}>
-          <div
-            style={{
-              ...styles.riskOrb,
-              background: `radial-gradient(circle at 30% 30%, #fde68a, ${palette.accent})`,
-            }}
-          />
-          <div style={{ color: palette.accent, fontWeight: 800, fontSize: 18 }}>
-            LSD Risk: {riskPercent}%
-          </div>
-          <div style={{ color: palette.accent, fontSize: 13 }}>
-            ({palette.label})
-          </div>
-        </div>
-
-        <div style={styles.infoTable}>
-          <div style={styles.infoRow}>
-            <span style={styles.infoKey}>Stage</span>
-            <span style={styles.infoValue}>
-              {riskPercent >= 60 ? "Advanced" : riskPercent >= 30 ? "Early" : "Low"}
-            </span>
-          </div>
-          <div style={styles.infoRow}>
-            <span style={styles.infoKey}>Severity</span>
-            <span style={styles.infoValue}>{result.severity}</span>
-          </div>
-        </div>
-
-        <div style={styles.signSection}>
-          <div style={styles.signTitle}>Detected Signs</div>
-          {detectedSigns.map((sign) => (
-            <div key={sign} style={styles.signItem}>
-              <span style={styles.check}>✓</span>
-              <span>{sign}</span>
+          <div style={styles.metaGrid}>
+            <div style={styles.metaBox}>
+              <span style={styles.metaLabel}>Date</span>
+              <strong style={styles.metaValue}>{reportDate}</strong>
             </div>
-          ))}
-        </div>
-      </div>
+            <div style={styles.metaBox}>
+              <span style={styles.metaLabel}>Village</span>
+              <strong style={styles.metaValue}>{village}</strong>
+            </div>
+          </div>
 
-      <div style={styles.actionsCard}>
-        <div style={styles.actionsTitle}>Immediate Actions</div>
-        <div style={styles.actionPoint}>Call veterinarian within 12 hours</div>
-        <div style={styles.actionPoint}>
-          Isolate the animal immediately from healthy cattle
+          {/* Cow image — only shown if blob URL exists, hides on error */}
+          {previewImage && (
+            <div style={styles.imagePanel}>
+              <img
+                src={previewImage}
+                alt="Scanned cow"
+                style={styles.image}
+                onError={(e) => {
+                  e.currentTarget.parentElement.style.display = "none";
+                }}
+              />
+            </div>
+          )}
+
+          <div style={styles.riskPanel}>
+            <div
+              style={{
+                ...styles.riskOrb,
+                background: `radial-gradient(circle at 30% 30%, #fde68a, ${palette.accent})`,
+              }}
+            />
+            <div style={{ color: palette.accent, fontWeight: 800, fontSize: 18 }}>
+              LSD Risk: {riskPercent}%
+            </div>
+            <div style={{ color: palette.accent, fontSize: 13 }}>
+              ({palette.label})
+            </div>
+          </div>
+
+          <div style={styles.infoTable}>
+            <div style={styles.infoRow}>
+              <span style={styles.infoKey}>Stage</span>
+              <span style={styles.infoValue}>
+                {riskPercent >= 60 ? "Advanced" : riskPercent >= 30 ? "Early" : "Low"}
+              </span>
+            </div>
+            <div style={styles.infoRow}>
+              <span style={styles.infoKey}>Severity</span>
+              <span style={styles.infoValue}>{severity}</span>
+            </div>
+          </div>
+
+          <div style={styles.signSection}>
+            <div style={styles.signTitle}>Detected Signs</div>
+            {detectedSigns.map((sign) => (
+              <div key={sign} style={styles.signItem}>
+                <span style={styles.check}>✓</span>
+                <span>{sign}</span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div style={styles.actionPoint}>
-          Apply insect repellent spray to prevent fly transmission
-        </div>
-        <div style={styles.actionPoint}>
-          Provide clean, fresh water and soft, palatable feed
-        </div>
-        <div style={styles.actionsNote}>
-          Immediate care can prevent spread and save this animal.
+
+        <div style={styles.actionsCard}>
+          <div style={styles.actionsTitle}>Immediate Actions</div>
+          <div style={styles.actionPoint}>Call veterinarian within 12 hours</div>
+          <div style={styles.actionPoint}>
+            Isolate the animal immediately from healthy cattle
+          </div>
+          <div style={styles.actionPoint}>
+            Apply insect repellent spray to prevent fly transmission
+          </div>
+          <div style={styles.actionPoint}>
+            Provide clean, fresh water and soft, palatable feed
+          </div>
+          <div style={styles.actionsNote}>
+            Immediate care can prevent spread and save this animal.
+          </div>
         </div>
       </div>
+      {/* ── PDF capture ends here ── */}
 
       <div style={styles.footerRow}>
-        <button style={styles.secondaryButton} onClick={() => window.print()}>
+        <button style={styles.secondaryButton} onClick={handleDownloadPDF}>
           Download PDF
         </button>
         <button

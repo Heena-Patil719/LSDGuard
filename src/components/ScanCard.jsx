@@ -1,28 +1,25 @@
 import { useState } from "react";
-
-const getScanImageSrc = (src) => {
-  if (!src) {
-    return "";
-  }
-
-  if (src.startsWith("http://") || src.startsWith("https://")) {
-    return src;
-  }
-
-  return `http://localhost:3000/uploads/${encodeURIComponent(src)}`;
-};
+import { useLanguage } from "../context/useLanguage";
 
 export default function ScanCard({ scan, onDelete }) {
-
   const [selectedImage, setSelectedImage] = useState(null);
+  const { t } = useLanguage();
+  const fileBase =
+    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
+    "http://localhost:5000";
+  const toUrl = (src) => {
+    if (!src) return "";
+    if (src.startsWith("http://") || src.startsWith("https://")) return src;
+    return `${fileBase}/uploads/${encodeURIComponent(src)}`;
+  };
 
   const images = [
-    { src: scan.sideImage || scan.side, label: "Side" },
-    { src: scan.neckImage || scan.neck, label: "Neck" },
-    { src: scan.backImage || scan.back, label: "Back" },
-    { src: scan.legsImage || scan.legs, label: "Legs" },
-    { src: scan.underImage || scan.under, label: "Under Belly" }
-  ].filter(img => img.src);
+    { src: scan.sideImage || scan.side, label: t("scanCard.side") },
+    { src: scan.neckImage || scan.neck, label: t("scanCard.neck") },
+    { src: scan.backImage || scan.back, label: t("scanCard.back") },
+    { src: scan.legsImage || scan.legs, label: t("scanCard.legs") },
+    { src: scan.underImage || scan.under, label: t("scanCard.underBelly") },
+  ].filter((img) => img.src);
 
   const percent =
     typeof scan.lsd_percent === "number"
@@ -30,68 +27,22 @@ export default function ScanCard({ scan, onDelete }) {
       : null;
 
   return (
-
-    <div
-      style={{
-        border: "1px solid rgba(255,255,255,0.05)",
-        padding: "14px",
-        marginBottom: "14px",
-        borderRadius: "14px",
-        background: "#1e293b",
-        color: "white",
-        boxShadow: "0 4px 12px rgba(0,0,0,0.25)"
-      }}
-    >
-
-      {/* DATE + TIME + DELETE */}
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "12px"
-        }}
-      >
-
-        <div
-          style={{
-            display: "flex",
-            gap: "20px",
-            fontWeight: "500",
-            color: "#cbd5f5"
-          }}
-        >
-          <span>
-            📅 {new Date(scan.createdAt).toLocaleDateString()}
-          </span>
-
-          <span>
-            🕒 {new Date(scan.createdAt).toLocaleTimeString()}
-          </span>
+    <div style={styles.card}>
+      <div style={styles.header}>
+        <div style={styles.metaRow}>
+          <span style={styles.metaChip}>{new Date(scan.createdAt).toLocaleDateString()}</span>
+          <span style={styles.metaChip}>{new Date(scan.createdAt).toLocaleTimeString()}</span>
         </div>
-
-        {/* DELETE BUTTON */}
 
         <button
           onClick={(e) => {
             e.stopPropagation();
             onDelete(scan._id);
           }}
-          style={{
-            border: "none",
-            background: "#fee2e2",
-            color: "#dc2626",
-            borderRadius: "8px",
-            padding: "6px 10px",
-            cursor: "pointer",
-            fontSize: "16px",
-            fontWeight: "bold"
-          }}
+          style={styles.deleteBtn}
         >
-          🗑
+          {t("scanCard.delete")}
         </button>
-
       </div>
 
       {(percent !== null || scan.severity) && (
@@ -135,100 +86,127 @@ export default function ScanCard({ scan, onDelete }) {
         </div>
       )}
 
-
-      {/* IMAGES */}
-
       {images.length > 0 ? (
-
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(3, 1fr)",
-            gap: "12px"
-          }}
-        >
-
+        <div style={styles.grid}>
           {images.map((img, index) => (
-
-            <div key={index} style={{ textAlign: "center" }}>
-
+            <div key={index} style={styles.imageWrap}>
               <img
-                src={getScanImageSrc(img.src)}
+                src={toUrl(img.src)}
                 alt={img.label}
-                style={{
-                  width: "100%",
-                  height: "80px",
-                  objectFit: "cover",
-                  borderRadius: "8px",
-                  border: "1px solid #334155",
-                  cursor: "pointer"
-                }}
-                onClick={() =>
-                  setSelectedImage(getScanImageSrc(img.src))
-                }
+                style={styles.image}
+                onClick={() => setSelectedImage(toUrl(img.src))}
               />
 
-              <p
-                style={{
-                  marginTop: "6px",
-                  fontWeight: "600",
-                  fontSize: "13px",
-                  color: "#cbd5e1"
-                }}
-              >
-                {img.label}
-              </p>
-
+              <p style={styles.imageLabel}>{img.label}</p>
             </div>
-
           ))}
-
         </div>
-
       ) : (
-
-        <p style={{ color: "#94a3b8" }}>No images available</p>
-
+        <p style={styles.emptyText}>{t("scanCard.noImages")}</p>
       )}
-
-
-      {/* FULL IMAGE VIEWER */}
 
       {selectedImage && (
-
-        <div
-          onClick={() => setSelectedImage(null)}
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: "100%",
-            height: "100%",
-            background: "rgba(0,0,0,0.9)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 1000
-          }}
-        >
-
-          <img
-            src={selectedImage}
-            alt="Full Scan"
-            style={{
-              maxWidth: "90%",
-              maxHeight: "90%",
-              borderRadius: "12px",
-              boxShadow: "0 0 30px rgba(0,0,0,0.8)"
-            }}
-          />
-
+        <div onClick={() => setSelectedImage(null)} style={styles.viewer}>
+          <img src={selectedImage} alt={t("scanCard.fullScan")} style={styles.viewerImage} />
         </div>
-
       )}
-
     </div>
-
   );
-
 }
+
+const styles = {
+  card: {
+    position: "relative",
+    border: "1px solid var(--app-border)",
+    padding: "16px",
+    borderRadius: "20px",
+    background: "linear-gradient(180deg, var(--card) 0%, var(--background) 100%)",
+    color: "var(--text)",
+    boxShadow: "0 10px 22px rgba(42, 82, 52, 0.08)",
+  },
+
+  header: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "12px",
+    marginBottom: "14px",
+  },
+
+  metaRow: {
+    display: "flex",
+    gap: "8px",
+    flexWrap: "wrap",
+  },
+
+  metaChip: {
+    padding: "7px 10px",
+    borderRadius: "999px",
+    background: "var(--surface-soft-2)",
+    color: "var(--text)",
+    fontSize: "12px",
+    fontWeight: "700",
+  },
+
+  deleteBtn: {
+    border: "none",
+    background: "var(--danger-soft)",
+    color: "var(--danger-text)",
+    borderRadius: "12px",
+    padding: "10px 12px",
+    cursor: "pointer",
+    fontSize: "12px",
+    fontWeight: "700",
+  },
+
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, 1fr)",
+    gap: "12px",
+  },
+
+  imageWrap: {
+    textAlign: "center",
+  },
+
+  image: {
+    width: "100%",
+    height: "84px",
+    objectFit: "cover",
+    borderRadius: "12px",
+    border: "1px solid var(--success-border)",
+    cursor: "pointer",
+    background: "var(--surface-soft)",
+  },
+
+  imageLabel: {
+    marginTop: "8px",
+    marginBottom: 0,
+    fontWeight: "700",
+    fontSize: "13px",
+    color: "var(--text)",
+  },
+
+  emptyText: {
+    color: "var(--text-secondary)",
+    margin: 0,
+  },
+
+  viewer: {
+    position: "absolute",
+    inset: 0,
+    background: "rgba(0,0,0,0.75)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1000,
+    borderRadius: "20px",
+  },
+
+  viewerImage: {
+    maxWidth: "90%",
+    maxHeight: "90%",
+    borderRadius: "14px",
+    boxShadow: "0 0 30px rgba(0,0,0,0.35)",
+  },
+};

@@ -1,5 +1,10 @@
-const ML_API_URL = "http://localhost:8000";
-const NODE_API_URL = "http://localhost:3000/api";
+const ML_API_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API) ||
+  "http://localhost:8000";
+
+const API_BASE =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
+  "http://localhost:5000/api";
 
 export async function predictLSD(image1, image2, image3) {
   const formData = new FormData();
@@ -12,26 +17,31 @@ export async function predictLSD(image1, image2, image3) {
     body: formData,
   });
 
-  if (!response.ok) throw new Error("Prediction failed");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.detail || data.message || "Prediction failed");
+  }
+
   return response.json();
-  // Returns: { lsd_percent, per_image: [%, %, %], severity }
 }
 
 export async function getCow(cowId) {
-  const response = await fetch(`${NODE_API_URL}/cow/${cowId}`);
+  const response = await fetch(`${API_BASE}/cow/${cowId}`);
 
   if (!response.ok) {
-    throw new Error("Failed to fetch cow");
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || "Failed to fetch cow");
   }
 
   return response.json();
 }
 
 export async function getCowScans(cowId) {
-  const response = await fetch(`${NODE_API_URL}/scan/cow/${cowId}`);
+  const response = await fetch(`${API_BASE}/scan/cow/${cowId}`);
 
   if (!response.ok) {
-    throw new Error("Failed to fetch cow scans");
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || "Failed to fetch cow scans");
   }
 
   return response.json();

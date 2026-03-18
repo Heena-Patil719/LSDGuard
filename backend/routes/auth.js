@@ -8,7 +8,10 @@ const router = express.Router();
 router.post("/signup", async (req, res) => {
   console.log("REQ BODY 👉", req.body);
 
-  const { name, mobile, email, location, role, password } = req.body;
+  let { name, mobile, email, location, role, password } = req.body;
+
+  // normalize email
+  email = email?.trim().toLowerCase();
 
   if (!name || !mobile || !email || !location || !role || !password) {
     return res.status(400).json({
@@ -17,6 +20,16 @@ router.post("/signup", async (req, res) => {
   }
 
   try {
+    // check if user already exists
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(400).json({
+        message: "User already exists",
+      });
+    }
+
+    // hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = new User({
@@ -42,9 +55,16 @@ router.post("/signup", async (req, res) => {
   }
 });
 
+
 /* ================= LOGIN ROUTE ================= */
 router.post("/login", async (req, res) => {
-  const { email, password } = req.body;
+  let { email, password } = req.body;
+
+  // normalize email
+  email = email?.trim().toLowerCase();
+
+  console.log("Entered email 👉", req.body.email);
+  console.log("Processed email 👉", email);
 
   if (!email || !password) {
     return res.status(400).json({
@@ -53,7 +73,14 @@ router.post("/login", async (req, res) => {
   }
 
   try {
+    // DEBUG: show all users
+    const allUsers = await User.find();
+    console.log("All users 👉", allUsers.map(u => u.email));
+
+    // find user
     const user = await User.findOne({ email });
+
+    console.log("User found 👉", user);
 
     if (!user) {
       return res.status(400).json({
@@ -61,6 +88,7 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    // compare password
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
@@ -74,8 +102,11 @@ router.post("/login", async (req, res) => {
       user: {
         _id: user._id,
         name: user.name,
+        mobile: user.mobile,
         email: user.email,
+        location: user.location,
         role: user.role,
+        profileImage: user.profileImage,
       },
     });
 
@@ -86,6 +117,7 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+
 
 /* ================= TEST ROUTE ================= */
 router.get("/users", async (req, res) => {

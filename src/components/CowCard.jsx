@@ -1,40 +1,39 @@
 import { Link } from "react-router-dom";
+import { useLanguage } from "../context/useLanguage";
 
 export default function CowCard({ cow }) {
+  const { t, translateCowName } = useLanguage();
+  const displayName = translateCowName(cow.cowName);
 
   return (
-
     <div
       style={{
         border: "1px solid #ccc",
         padding: "15px",
         marginBottom: "10px",
-        borderRadius: "8px"
+        borderRadius: "8px",
       }}
     >
-
       {cow.photo && (
-        <img
-          src={`http://localhost:3000/uploads/${cow.photo}`}
-          width="150"
-        />
+        <img src={`http://localhost:5000/uploads/${cow.photo}`} width="150" alt={displayName} />
       )}
 
-      <h3>{cow.cowName}</h3>
-
-      <p>Gender: {cow.gender}</p>
+      <h3>{displayName}</h3>
 
       <p>
-        Age: {cow.ageYears} years {cow.ageMonths} months
+        {t("cowCard.gender", "Gender")}: {cow.gender}
       </p>
 
-      <p>Milk Production: {cow.milkProduction} L/day</p>
+      <p>
+        {t("cowCard.age", "Age")}: {cow.ageYears} {t("cowCard.years", "years")} {cow.ageMonths}{" "}
+        {t("cowCard.months", "months")}
+      </p>
 
-      <Link to={`/cow/${cow._id}`}>
-        View Details
-      </Link>
+      <p>
+        {t("cowCard.milkProduction", "Milk Production")}: {cow.milkProduction} {t("cowCard.perDay", "L/day")}
+      </p>
 
+      <Link to={`/cow/${cow._id}`}>{t("cowCard.viewDetails", "View Details")}</Link>
     </div>
-
   );
 }

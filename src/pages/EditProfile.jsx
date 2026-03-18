@@ -1,254 +1,319 @@
-import {useState,useEffect} from "react";
-import {useNavigate} from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../context/useLanguage";
 
-export default function EditProfile(){
+export default function EditProfile() {
+  const navigate = useNavigate();
+  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const { t } = useLanguage();
+  const fileBase =
+    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
+    "http://localhost:5000";
 
-const navigate=useNavigate();
-const user=JSON.parse(localStorage.getItem("user"));
-
-const [form,setForm]=useState({
-name:"",
-mobile:"",
-email:"",
-location:"",
-role:"Farmer"
-});
-
-const [photo,setPhoto]=useState(null);
-const [preview,setPreview]=useState(null);
-
-useEffect(()=>{
-
-if(user){
-
-setForm({
-name:user.name || "",
-mobile:user.mobile || "",
-email:user.email || "",
-location:user.location || "",
-role:user.role || "Farmer"
-});
-
-if(user.profileImage){
-setPreview(`http://localhost:3000/uploads/${user.profileImage}`);
-}
-
-}
-
-},[]);
-
-const handlePhoto=(e)=>{
-const file=e.target.files[0];
-setPhoto(file);
-setPreview(URL.createObjectURL(file));
-};
-
-const handleSave = async () => {
-
-  const formData = new FormData();
-
-  Object.keys(form).forEach(key => {
-    formData.append(key, form[key]);
+  const [form, setForm] = useState({
+    name: "",
+    mobile: "",
+    email: "",
+    location: "",
+    role: "Farmer",
   });
 
-  if(photo){
-    formData.append("profileImage", photo);
-  }
+  const [photo, setPhoto] = useState(null);
+  const [preview, setPreview] = useState(null);
 
-  try{
+  useEffect(() => {
+    const loadUserProfile = async () => {
+      if (!storedUser?._id) {
+        return;
+      }
 
-    const res = await fetch(`http://localhost:3000/api/user/update/${user._id}`,{
-      method:"PUT",
-      body:formData
-    });
+      try {
+        const res = await fetch(`${fileBase}/api/user/${storedUser._id}`);
+        const data = await res.json();
 
-    const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.message || t("profile.fetchFailed"));
+        }
 
-    if(!res.ok){
-      console.error(data);
-      alert(data.message || "Update Failed");
+        setForm({
+          name: data.name || "",
+          mobile: data.mobile || "",
+          email: data.email || "",
+          location: data.location || data.village || "",
+          role: data.role || "Farmer",
+        });
+
+        localStorage.setItem("user", JSON.stringify(data));
+
+        if (data.profileImage) {
+          setPreview(`${fileBase}/uploads/${data.profileImage}`);
+        }
+      } catch (err) {
+        console.error(err);
+
+        if (storedUser) {
+          setForm({
+            name: storedUser.name || "",
+            mobile: storedUser.mobile || "",
+            email: storedUser.email || "",
+            location: storedUser.location || storedUser.village || "",
+            role: storedUser.role || "Farmer",
+          });
+
+          if (storedUser.profileImage) {
+            setPreview(`${fileBase}/uploads/${storedUser.profileImage}`);
+          }
+        }
+      }
+    };
+
+    loadUserProfile();
+  }, [fileBase, storedUser, t]);
+
+  const handlePhoto = (e) => {
+    const file = e.target.files[0];
+    setPhoto(file);
+    setPreview(URL.createObjectURL(file));
+  };
+
+  const handleMobileChange = (e) => {
+    const value = e.target.value;
+    if (/^\d{0,10}$/.test(value)) {
+      setForm({ ...form, mobile: value });
+    }
+  };
+
+  const handleSave = async () => {
+    if (!/^\d{10}$/.test(form.mobile)) {
+      alert(t("profile.mobileExact"));
       return;
     }
 
-    localStorage.setItem("user", JSON.stringify(data));
+    const formData = new FormData();
+    Object.keys(form).forEach((key) => {
+      formData.append(key, form[key]);
+    });
 
-    alert("✅ Profile Updated");
+    if (photo) {
+      formData.append("profileImage", photo);
+    }
 
-    navigate("/home");
+    try {
+      const res = await fetch(`${fileBase}/api/user/update/${storedUser._id}`, {
+        method: "PUT",
+        body: formData,
+      });
 
-  }catch(err){
-    console.error(err);
-    alert("Server Error");
-  }
+      const data = await res.json();
 
-};
+      if (!res.ok) {
+        alert(data.message || t("profile.updateFailed"));
+        return;
+      }
 
-return(
+      localStorage.setItem("user", JSON.stringify(data));
+      alert(t("profile.updated"));
+      navigate("/home");
+    } catch (err) {
+      console.error(err);
+      alert(t("profile.serverError"));
+    }
+  };
 
-<div style={styles.container}>
+  return (
+    <div style={styles.container}>
+      <div style={styles.hero}>
+        <button style={styles.backBtn} onClick={() => navigate(-1)} aria-label="Go back">
+          {"<-"}
+        </button>
+        <div>
+          <div style={styles.eyebrow}>{t("profile.eyebrow")}</div>
+          <h2 style={styles.title}>{t("profile.title")}</h2>
+          <p style={styles.heroText}>{t("profile.heroText")}</p>
+        </div>
+      </div>
 
-<div style={styles.card}>
+      <div style={styles.card}>
+        <div style={styles.avatarSection}>
+          {preview ? (
+            <img src={preview} style={styles.avatar} alt="profile" />
+          ) : (
+            <div style={styles.avatarPlaceholder}>FP</div>
+          )}
+          <label style={styles.uploadBtn}>
+            {t("profile.changePhoto")}
+            <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: "none" }} />
+          </label>
+        </div>
 
-<h2 style={styles.title}>Edit Profile</h2>
+        <div style={styles.formGrid}>
+          <label style={styles.label}>
+            {t("profile.name")}
+            <input
+              style={styles.input}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder={t("profile.namePlaceholder")}
+            />
+          </label>
 
-<div style={styles.avatarContainer}>
+          <label style={styles.label}>
+            {t("profile.mobile")}
+            <input
+              style={styles.input}
+              value={form.mobile}
+              onChange={handleMobileChange}
+              placeholder={t("profile.mobilePlaceholder")}
+              maxLength={10}
+            />
+          </label>
 
-{preview?(
-<img
-src={preview}
-style={styles.avatar}
-/>
-):(
-<div style={styles.avatarPlaceholder}>👨‍🌾</div>
-)}
+          <label style={styles.label}>
+            {t("profile.email")}
+            <input
+              style={styles.input}
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder={t("profile.emailPlaceholder")}
+            />
+          </label>
 
-<label style={styles.uploadBtn}>
-Change Photo
-<input type="file" hidden onChange={handlePhoto}/>
-</label>
+          <label style={styles.label}>
+            {t("profile.location")}
+            <input
+              style={styles.input}
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              placeholder={t("profile.locationPlaceholder")}
+            />
+          </label>
+        </div>
 
-</div>
-
-<div style={styles.inputGroup}>
-
-<label>Name</label>
-<input
-style={styles.input}
-value={form.name}
-onChange={e=>setForm({...form,name:e.target.value})}
-/>
-
-</div>
-
-<div style={styles.inputGroup}>
-
-<label>Mobile</label>
-<input
-style={styles.input}
-value={form.mobile}
-onChange={e=>setForm({...form,mobile:e.target.value})}
-/>
-
-</div>
-
-<div style={styles.inputGroup}>
-
-<label>Email</label>
-<input
-style={styles.input}
-value={form.email}
-onChange={e=>setForm({...form,email:e.target.value})}
-/>
-
-</div>
-
-<div style={styles.inputGroup}>
-
-<label>Village</label>
-<input
-style={styles.input}
-value={form.location}
-onChange={e=>setForm({...form,location:e.target.value})}
-/>
-
-</div>
-
-<button style={styles.saveBtn} onClick={handleSave}>
-💾 Save Profile
-</button>
-
-</div>
-
-</div>
-
-);
-
+        <button style={styles.saveBtn} onClick={handleSave}>
+          {t("profile.saveChanges")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
-const styles={
-
-container:{
-height:"100vh",
-background:"var(--background)",
-display:"flex",
-justifyContent:"center",
-alignItems:"center",
-padding:"20px"
-},
-
-card:{
-width:"100%",
-maxWidth:"380px",
-background:"var(--card)",
-padding:"25px",
-borderRadius:"20px",
-boxShadow:"0 10px 30px rgba(0,0,0,0.1)"
-},
-
-title:{
-textAlign:"center",
-marginBottom:"20px"
-},
-
-avatarContainer:{
-display:"flex",
-flexDirection:"column",
-alignItems:"center",
-marginBottom:"20px"
-},
-
-avatar:{
-width:"90px",
-height:"90px",
-borderRadius:"50%",
-objectFit:"cover",
-border:"3px solid #2fb765"
-},
-
-avatarPlaceholder:{
-width:"90px",
-height:"90px",
-borderRadius:"50%",
-background:"#2fb765",
-display:"flex",
-justifyContent:"center",
-alignItems:"center",
-fontSize:"35px",
-color:"white"
-},
-
-uploadBtn:{
-marginTop:"10px",
-fontSize:"13px",
-color:"#2fb765",
-cursor:"pointer"
-},
-
-inputGroup:{
-marginBottom:"15px",
-display:"flex",
-flexDirection:"column"
-},
-
-input:{
-padding:"12px",
-borderRadius:"10px",
-border:"1px solid #ddd",
-marginTop:"5px",
-fontSize:"14px"
-},
-
-saveBtn:{
-marginTop:"15px",
-width:"100%",
-padding:"14px",
-borderRadius:"12px",
-border:"none",
-background:"#2fb765",
-color:"white",
-fontWeight:"600",
-fontSize:"16px",
-cursor:"pointer"
-}
-
+const styles = {
+  container: {
+    minHeight: "100vh",
+    background: "var(--background)",
+    color: "var(--text)",
+  },
+  hero: {
+    margin: "16px",
+    padding: "18px",
+    borderRadius: "28px",
+    background: "linear-gradient(135deg, #218a4d 0%, #3ab96d 100%)",
+    color: "white",
+    boxShadow: "0 18px 34px rgba(33, 138, 77, 0.2)",
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+  },
+  backBtn: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "14px",
+    border: "1px solid rgba(255,255,255,0.2)",
+    background: "rgba(255,255,255,0.14)",
+    color: "white",
+    fontSize: "24px",
+    cursor: "pointer",
+    padding: 0,
+  },
+  eyebrow: {
+    fontSize: "12px",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+    fontWeight: "700",
+    opacity: 0.85,
+  },
+  title: {
+    margin: "10px 0 6px",
+    fontSize: "26px",
+  },
+  heroText: {
+    margin: 0,
+    fontSize: "14px",
+    lineHeight: 1.6,
+    color: "rgba(255,255,255,0.88)",
+  },
+  card: {
+    margin: "16px",
+    padding: "18px",
+    borderRadius: "22px",
+    background: "var(--card)",
+    boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)",
+    border: "1px solid var(--app-border)",
+  },
+  avatarSection: {
+    display: "flex",
+    alignItems: "center",
+    gap: "14px",
+    marginBottom: "14px",
+  },
+  avatar: {
+    width: "82px",
+    height: "82px",
+    borderRadius: "22px",
+    objectFit: "cover",
+    border: "3px solid var(--success-border)",
+  },
+  avatarPlaceholder: {
+    width: "82px",
+    height: "82px",
+    borderRadius: "22px",
+    display: "grid",
+    placeItems: "center",
+    background: "var(--surface-soft)",
+    border: "1px solid var(--app-border)",
+    fontWeight: "800",
+    color: "var(--text-secondary)",
+  },
+  uploadBtn: {
+    padding: "10px 12px",
+    borderRadius: "12px",
+    background: "var(--surface-soft)",
+    border: "1px solid var(--muted-border)",
+    cursor: "pointer",
+    fontWeight: "700",
+    color: "var(--text)",
+  },
+  formGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr",
+    gap: "12px",
+  },
+  label: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+    fontWeight: "700",
+    color: "var(--text-secondary)",
+  },
+  input: {
+    width: "100%",
+    padding: "12px 14px",
+    borderRadius: "14px",
+    border: "1px solid var(--app-border)",
+    background: "var(--input)",
+    color: "var(--text)",
+    fontSize: "14px",
+  },
+  saveBtn: {
+    marginTop: "14px",
+    width: "100%",
+    padding: "14px",
+    borderRadius: "16px",
+    border: "none",
+    background: "linear-gradient(135deg, #218a4d 0%, #3ab96d 100%)",
+    color: "white",
+    fontWeight: "800",
+    cursor: "pointer",
+    fontSize: "16px",
+  },
 };

@@ -1,250 +1,213 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../context/useLanguage";
 
-export default function DiseaseInfo(){
+export default function DiseaseInfo() {
+  const navigate = useNavigate();
+  const { t } = useLanguage();
+  const symptoms = [
+    t("diseaseInfo.symptomFever"),
+    t("diseaseInfo.symptomMilkDrop"),
+    t("diseaseInfo.symptomSkinNodules"),
+    t("diseaseInfo.symptomWeakness"),
+    t("diseaseInfo.symptomWateryEyes"),
+    t("diseaseInfo.symptomNasalDischarge"),
+  ];
 
-const navigate = useNavigate();
+  return (
+    <div style={styles.container}>
+      <div style={styles.hero}>
+        <button style={styles.backBtn} onClick={() => navigate(-1)}>
+          {"<-"}
+        </button>
 
-return(
+        <div>
+          <div style={styles.eyebrow}>{t("diseaseInfo.eyebrow")}</div>
+          <h2 style={styles.heroTitle}>{t("diseaseInfo.title")}</h2>
+          <p style={styles.heroText}>{t("diseaseInfo.heroText")}</p>
+        </div>
+      </div>
 
-<div style={styles.container}>
+      <div style={styles.content}>
+        <div style={styles.alert}>{t("diseaseInfo.alert")}</div>
 
-{/* HEADER */}
+        <InfoCard title={t("diseaseInfo.whatIsTitle")}>
+          <p style={styles.paragraph}>{t("diseaseInfo.whatIsP1")}</p>
+          <p style={styles.paragraph}>{t("diseaseInfo.whatIsP2")}</p>
+        </InfoCard>
 
-<div style={styles.header}>
+        <InfoCard title={t("diseaseInfo.symptomsTitle")}>
+          <div style={styles.symptomsGrid}>
+            {symptoms.map((item) => (
+              <div key={item} style={styles.symptom}>
+                {item}
+              </div>
+            ))}
+          </div>
+        </InfoCard>
 
-<button
-style={styles.backBtn}
-onClick={()=>navigate(-1)}
->
-←
-</button>
+        <InfoCard title={t("diseaseInfo.stagesTitle")}>
+          <Stage title={t("diseaseInfo.stage1Title")} text={t("diseaseInfo.stage1Text")} />
+          <Stage title={t("diseaseInfo.stage2Title")} text={t("diseaseInfo.stage2Text")} />
+          <Stage title={t("diseaseInfo.stage3Title")} text={t("diseaseInfo.stage3Text")} />
+          <Stage title={t("diseaseInfo.stage4Title")} text={t("diseaseInfo.stage4Text")} />
+          <Stage title={t("diseaseInfo.stage5Title")} text={t("diseaseInfo.stage5Text")} />
+        </InfoCard>
 
-<div>
-<h2 style={{margin:0}}>Disease Information</h2>
-<p style={styles.subtitle}>Lumpy Skin Disease</p>
-</div>
+        <InfoCard title={t("diseaseInfo.preventionTitle")}>
+          <ul style={styles.list}>
+            <li>{t("diseaseInfo.prevention1")}</li>
+            <li>{t("diseaseInfo.prevention2")}</li>
+            <li>{t("diseaseInfo.prevention3")}</li>
+            <li>{t("diseaseInfo.prevention4")}</li>
+            <li>{t("diseaseInfo.prevention5")}</li>
+          </ul>
+        </InfoCard>
 
-</div>
+        <InfoCard title={t("diseaseInfo.awarenessTitle")}>
+          <p style={styles.paragraph}>{t("diseaseInfo.awarenessText")}</p>
+        </InfoCard>
+      </div>
+    </div>
+  );
+}
 
-<div style={styles.content}>
+function InfoCard({ title, children }) {
+  return (
+    <div style={styles.card}>
+      <h3 style={styles.cardTitle}>{title}</h3>
+      {children}
+    </div>
+  );
+}
 
-
-{/* ALERT */}
-
-<div style={styles.alert}>
-⚠ Early detection helps prevent severe infection and protects your cattle.
-</div>
-
-
-{/* OVERVIEW */}
-
-<div style={styles.card}>
-
-<h3 style={styles.cardTitle}>🐄 What is Lumpy Skin Disease?</h3>
-
-<p style={styles.paragraph}>
-Lumpy Skin Disease (LSD) is a contagious viral disease affecting cattle.
-It is caused by the Lumpy Skin Disease Virus (LSDV). The virus spreads
-mainly through insects such as mosquitoes, ticks, and flies.
-</p>
-
-<p style={styles.paragraph}>
-The disease causes fever, skin nodules, weakness and reduced milk
-production, leading to serious economic losses for farmers.
-</p>
-
-</div>
-
-
-{/* SYMPTOMS */}
-
-<div style={styles.card}>
-
-<h3 style={styles.cardTitle}>⚠ Common Symptoms</h3>
-
-<div style={styles.symptomsGrid}>
-
-<div style={styles.symptom}>🌡 Fever</div>
-<div style={styles.symptom}>🥛 Milk drop</div>
-<div style={styles.symptom}>🐄 Skin nodules</div>
-<div style={styles.symptom}>😞 Weakness</div>
-<div style={styles.symptom}>👀 Watery eyes</div>
-<div style={styles.symptom}>🤧 Nasal discharge</div>
-
-</div>
-
-</div>
-
-
-{/* STAGES */}
-
-<div style={styles.card}>
-
-<h3 style={styles.cardTitle}>🦠 Disease Stages</h3>
-
-<div style={styles.stage}>
-<b>Stage 1 – Incubation</b>
-<p>Virus enters the body but symptoms are not visible.</p>
-</div>
-
-<div style={styles.stage}>
-<b>Stage 2 – Early Infection</b>
-<p>Fever begins with watery eyes and nasal discharge.</p>
-</div>
-
-<div style={styles.stage}>
-<b>Stage 3 – Skin Nodules</b>
-<p>Round lumps appear on neck, legs and back.</p>
-</div>
-
-<div style={styles.stage}>
-<b>Stage 4 – Severe Stage</b>
-<p>Wounds may become infected and cattle may lose weight.</p>
-</div>
-
-<div style={styles.stage}>
-<b>Stage 5 – Recovery</b>
-<p>Nodules dry and fall off but scars may remain.</p>
-</div>
-
-</div>
-
-
-{/* PREVENTION */}
-
-<div style={styles.card}>
-
-<h3 style={styles.cardTitle}>🛡 Prevention</h3>
-
-<ul style={styles.list}>
-<li>Vaccinate cattle regularly</li>
-<li>Control mosquitoes and flies</li>
-<li>Isolate infected animals</li>
-<li>Maintain clean cattle shelters</li>
-<li>Consult a veterinarian immediately</li>
-</ul>
-
-</div>
-
-
-{/* AWARENESS */}
-
-<div style={styles.card}>
-
-<h3 style={styles.cardTitle}>📷 Awareness</h3>
-
-<p style={styles.paragraph}>
-If you notice unusual skin lumps, fever, or reduced milk production,
-scan the cow using LSDGuard to detect possible infection early.
-</p>
-</div>
-
-</div>
-
-</div>
-
-);
-
+function Stage({ title, text }) {
+  return (
+    <div style={styles.stage}>
+      <b>{title}</b>
+      <p style={{ margin: "6px 0 0" }}>{text}</p>
+    </div>
+  );
 }
 
 const styles = {
+  container: {
+    minHeight: "100vh",
+    background: "var(--background)",
+    fontFamily: "Georgia, 'Times New Roman', serif",
+    color: "var(--text)",
+  },
 
-container:{
-maxWidth:"420px",
-margin:"auto",
-background:"var(--background)",
-minHeight:"100vh",
-fontFamily:"sans-serif",
-color:"var(--text)"
-},
+  hero: {
+    margin: "16px",
+    padding: "18px",
+    borderRadius: "28px",
+    background: "linear-gradient(135deg, #218a4d 0%, #39b86b 100%)",
+    color: "white",
+    boxShadow: "0 18px 34px rgba(33, 138, 77, 0.2)",
+  },
 
-header:{
-background:"linear-gradient(135deg,#22c55e,#16a34a)",
-color:"#fff",
-padding:"20px",
-display:"flex",
-alignItems:"center",
-gap:"12px",
-boxShadow:"0 6px 20px rgba(0,0,0,0.15)"
-},
+  backBtn: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "14px",
+    border: "1px solid rgba(255,255,255,0.2)",
+    background: "rgba(255,255,255,0.14)",
+    color: "white",
+    fontSize: "24px",
+    cursor: "pointer",
+    marginBottom: "18px",
+    padding: 0,
+  },
 
-paragraph:{
-textAlign:"justify",
-textJustify:"inter-word",
-lineHeight:"1.7"
-},
-backBtn:{
-background:"rgba(255,255,255,0.2)",
-border:"none",
-color:"#fff",
-padding:"6px 10px",
-borderRadius:"8px",
-fontSize:"16px",
-cursor:"pointer"
-},
+  eyebrow: {
+    fontSize: "12px",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+    fontWeight: "700",
+    opacity: 0.85,
+  },
 
-subtitle:{
-margin:0,
-fontSize:"13px",
-opacity:0.9
-},
+  heroTitle: {
+    margin: "10px 0 6px",
+    fontSize: "28px",
+  },
 
-content:{
-padding:"18px",
-display:"flex",
-flexDirection:"column",
-gap:"18px"
-},
+  heroText: {
+    margin: 0,
+    fontSize: "14px",
+    lineHeight: 1.6,
+    color: "rgba(255,255,255,0.88)",
+  },
 
-alert:{
-background:"linear-gradient(135deg,#fde68a,#facc15)",
-color:"#92400e",
-padding:"14px",
-borderRadius:"12px",
-fontSize:"14px",
-fontWeight:"500",
-boxShadow:"0 4px 10px rgba(0,0,0,0.05)"
-},
+  content: {
+    padding: "0 16px 24px",
+    display: "grid",
+    gap: "14px",
+  },
 
-card:{
-background:"var(--card)",
-padding:"18px",
-borderRadius:"16px",
-boxShadow:"0 6px 16px rgba(0,0,0,0.08)",
-fontSize:"14px",
-lineHeight:"1.6"
-},
+  alert: {
+    background: "linear-gradient(135deg, var(--warning-soft-2) 0%, var(--warning-soft) 100%)",
+    color: "var(--warning-text)",
+    padding: "16px",
+    borderRadius: "22px",
+    fontSize: "14px",
+    fontWeight: "700",
+    boxShadow: "0 12px 26px rgba(146, 111, 44, 0.08)",
+    border: "1px solid var(--warning-border)",
+  },
 
-cardTitle:{
-marginBottom:"12px"
-},
+  card: {
+    background: "var(--card)",
+    padding: "18px",
+    borderRadius: "24px",
+    boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)",
+    border: "1px solid var(--app-border)",
+    fontSize: "14px",
+    lineHeight: "1.6",
+  },
 
-symptomsGrid:{
-display:"grid",
-gridTemplateColumns:"1fr 1fr",
-gap:"12px",
-marginTop:"10px"
-},
+  cardTitle: {
+    margin: "0 0 12px",
+    color: "var(--text)",
+  },
 
-symptom:{
-background:"var(--input)",
-padding:"10px",
-borderRadius:"10px",
-fontSize:"13px",
-display:"flex",
-alignItems:"center",
-gap:"6px"
-},
+  paragraph: {
+    margin: "0 0 10px",
+    textAlign: "justify",
+    color: "var(--text-secondary)",
+  },
 
-stage:{
-borderLeft:"4px solid #22c55e",
-paddingLeft:"12px",
-marginBottom:"14px"
-},
+  symptomsGrid: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "10px",
+    marginTop: "10px",
+  },
 
-list:{
-paddingLeft:"18px"
-}
+  symptom: {
+    background: "var(--background)",
+    padding: "12px",
+    borderRadius: "14px",
+    fontSize: "13px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    textAlign: "center",
+    border: "1px solid var(--app-border)",
+  },
 
+  stage: {
+    borderLeft: "4px solid #22c55e",
+    paddingLeft: "12px",
+    marginBottom: "14px",
+    color: "var(--text-secondary)",
+  },
+
+  list: {
+    paddingLeft: "18px",
+    margin: 0,
+    color: "var(--text-secondary)",
+    lineHeight: 1.8,
+  },
 };

@@ -1,18 +1,33 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useLanguage } from "../context/useLanguage";
 
-const API_URL = "http://localhost:8000";
+const ML_API_URL =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API_URL) ||
+  "http://localhost:8000";
+
+const APP_API_BASE =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
+  "http://localhost:5000";
+
+const imageSlots = [
+  { key: "side", labelKey: "uploadScan.sideView" },
+  { key: "neck", labelKey: "uploadScan.neck" },
+  { key: "back", labelKey: "uploadScan.back" },
+  { key: "legs", labelKey: "uploadScan.legs" },
+  { key: "under", labelKey: "uploadScan.under" },
+];
 
 export default function UploadScan() {
   const navigate = useNavigate();
   const { cowId } = useParams();
+  const { t } = useLanguage();
   const alertShown = useRef(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
     if (!alertShown.current) {
-      alert(
-        "You can upload any 3 images from the available views.\n\nUploading more images improves scan accuracy."
-      );
+      setShowGuide(true);
       alertShown.current = true;
     }
   }, []);
@@ -24,12 +39,15 @@ export default function UploadScan() {
     legs: null,
     under: null,
   });
+
   const [previewImage, setPreviewImage] = useState(null);
+
   const [checklist, setChecklist] = useState({
     daylight: false,
     centered: false,
     clear: false,
   });
+
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState(null);
 
@@ -60,141 +78,156 @@ export default function UploadScan() {
     setScanning(true);
     setScanError(null);
 
-    const uploadedFiles = [
-      images.side,
-      images.neck,
-      images.back,
-      images.legs,
-      images.under,
-    ].filter(Boolean);
+    // Collect all uploaded files in slot order (side first)
+    const uploadedFiles = imageSlots
+      .map((slot) => images[slot.key])
+      .filter(Boolean);
+
+    // Preview URL from side view (or first available)
+    const previewUrl = images.side
+      ? URL.createObjectURL(images.side)
+      : URL.createObjectURL(uploadedFiles[0]);
+
+    const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
 
     try {
+      // ── Step 1: Call real ML /predict endpoint ────────────────────────────
       const mlForm = new FormData();
-      const [img1, img2, img3] = uploadedFiles;
+      // predict.py expects the field name "images" (List[UploadFile])
+      uploadedFiles.forEach((file) => {
+        mlForm.append("images", file);
+      });
 
-      mlForm.append("image1", img1);
-      mlForm.append("image2", img2);
-      mlForm.append("image3", img3);
-
-      const mlRes = await fetch(`${API_URL}/predict`, {
+      const mlRes = await fetch(`${ML_API_URL}/predict`, {
         method: "POST",
         body: mlForm,
       });
 
       if (!mlRes.ok) {
-        let message = "ML prediction failed";
-
-        try {
-          const errorData = await mlRes.json();
-          message = errorData.detail || errorData.message || message;
-        } catch {
-          // Keep fallback message.
-        }
-
-        throw new Error(message);
+        const errorData = await mlRes.json().catch(() => ({}));
+        throw new Error(
+          errorData.detail || errorData.message || "ML prediction failed"
+        );
       }
 
       const mlData = await mlRes.json();
+      // mlData shape from predict.py:
+      // { lsd_percent, avg_score, per_image, per_image_severity,
+      //   severity, visibility_scores, validation_scores, ... }
 
-      const saveForm = new FormData();
-      saveForm.append("cowId", cowId);
-      saveForm.append("lsd_percent", mlData.lsd_percent);
-      saveForm.append("severity", mlData.severity);
-      saveForm.append("daylight", checklist.daylight);
-      saveForm.append("centered", checklist.centered);
-      saveForm.append("clear", checklist.clear);
+      // ── Step 2: Try saving to backend (non-blocking) ──────────────────────
+      let savedData = {};
+      try {
+        const saveForm = new FormData();
+        saveForm.append("cowId", cowId);
+        saveForm.append("lsd_percent", mlData.lsd_percent);
+        saveForm.append("avg_score", mlData.avg_score);
+        saveForm.append("severity", mlData.severity);
+        saveForm.append("daylight", checklist.daylight);
+        saveForm.append("centered", checklist.centered);
+        saveForm.append("clear", checklist.clear);
 
-      Object.keys(images).forEach((key) => {
-        if (images[key]) {
-          saveForm.append(key, images[key]);
+        imageSlots.forEach(({ key }) => {
+          if (images[key]) saveForm.append(key, images[key]);
+        });
+
+        const saveRes = await fetch(`${APP_API_BASE}/api/scan/upload`, {
+          method: "POST",
+          body: saveForm,
+        });
+
+        if (saveRes.ok) {
+          savedData = await saveRes.json();
         }
-      });
-
-      const saveRes = await fetch("http://localhost:3000/api/scan/upload", {
-        method: "POST",
-        body: saveForm,
-      });
-
-      if (!saveRes.ok) {
-        throw new Error("Saving scan failed");
+      } catch (_saveErr) {
+        // Backend unavailable — still proceed with ML result
+        console.warn("Backend save failed, proceeding with ML result only.");
       }
 
-      const savedData = await saveRes.json();
-      const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-      const previewUrl = uploadedFiles[0]
-        ? URL.createObjectURL(uploadedFiles[0])
-        : "";
+      // ── Step 3: Navigate to result ────────────────────────────────────────
+      const resultState = {
+        cowId,
+        ...savedData,
+        // ML fields always win over any backend data
+        lsd_percent: mlData.lsd_percent,
+        avg_score: mlData.avg_score,
+        severity: mlData.severity,
+        per_image: mlData.per_image,
+        per_image_severity: mlData.per_image_severity,
+        visibility_scores: mlData.visibility_scores,
+        reportDate:
+          savedData.reportDate ||
+          new Date().toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+        village: savedData.village || storedUser.village || "Unknown",
+        preview: previewUrl,
+        ownerName: storedUser.name || "",
+      };
 
-      navigate(`/scan-result/${cowId}`, {
-        state: {
-          result: mlData,
-          previewImage: previewUrl,
-          reportDate: new Date().toLocaleDateString(),
-          village: storedUser.location || storedUser.village || "",
-          scan: savedData.scan,
-        },
-      });
+      navigate(`/scan-result/${cowId}`, { state: resultState });
     } catch (err) {
       console.error(err);
-      const message =
-        err?.message === "Plz put cow images only."
-          ? "Plz put cow images only."
-          : "Scan failed. Make sure the ML server is running on port 8000.";
-
-      setScanError(message);
-
-      if (err?.message === "Plz put cow images only.") {
-        alert("Plz put cow images only.");
-      }
-    } finally {
+      setScanError(err.message || "Something went wrong. Please try again.");
       setScanning(false);
     }
   };
 
   return (
     <div style={styles.container}>
-      <div style={styles.header}>
+      <div style={styles.hero}>
         <button style={styles.backBtn} onClick={() => navigate(-1)}>
-          Back
+          ←
         </button>
-        <h2 style={{ margin: 0 }}>Upload Cow Images</h2>
+
+        <div>
+          <div style={styles.eyebrow}>{t("uploadScan.eyebrow")}</div>
+          <h2 style={styles.heroTitle}>{t("uploadScan.title")}</h2>
+          <p style={styles.heroText}>{t("uploadScan.heroText")}</p>
+        </div>
       </div>
 
       <div style={styles.list}>
         <UploadTile
-          title="Side View"
+          title={t("uploadScan.sideView")}
           image={images.side}
           onChange={(e) => handleUpload(e, "side")}
           onDrop={(e) => handleDrop(e, "side")}
           onRemove={() => removeImage("side")}
           onPreview={(img) => setPreviewImage(img)}
         />
+
         <UploadTile
-          title="Neck"
+          title={t("uploadScan.neck")}
           image={images.neck}
           onChange={(e) => handleUpload(e, "neck")}
           onDrop={(e) => handleDrop(e, "neck")}
           onRemove={() => removeImage("neck")}
           onPreview={(img) => setPreviewImage(img)}
         />
+
         <UploadTile
-          title="Back"
+          title={t("uploadScan.back")}
           image={images.back}
           onChange={(e) => handleUpload(e, "back")}
           onDrop={(e) => handleDrop(e, "back")}
           onRemove={() => removeImage("back")}
           onPreview={(img) => setPreviewImage(img)}
         />
+
         <UploadTile
-          title="Legs"
+          title={t("uploadScan.legs")}
           image={images.legs}
           onChange={(e) => handleUpload(e, "legs")}
           onDrop={(e) => handleDrop(e, "legs")}
           onRemove={() => removeImage("legs")}
           onPreview={(img) => setPreviewImage(img)}
         />
+
         <UploadTile
-          title="Under"
+          title={t("uploadScan.under")}
           optional
           image={images.under}
           onChange={(e) => handleUpload(e, "under")}
@@ -205,75 +238,120 @@ export default function UploadScan() {
       </div>
 
       <div style={styles.card}>
-        <h3 style={{ marginBottom: 14 }}>Checklist</h3>
-        {[
-          { key: "daylight", label: "Daylight" },
-          { key: "centered", label: "Cow centered" },
-          { key: "clear", label: "Clear skin" },
-        ].map(({ key, label }) => (
-          <label key={key} style={styles.checkRow}>
-            <span style={styles.checkText}>{label}</span>
-            <input
-              type="checkbox"
-              checked={checklist[key]}
-              onChange={(e) =>
-                setChecklist({ ...checklist, [key]: e.target.checked })
-              }
-            />
-          </label>
-        ))}
+        <div style={styles.cardTitle}>{t("uploadScan.checklist")}</div>
+
+        <label style={styles.checkRow}>
+          <span style={styles.checkText}>{t("uploadScan.daylight")}</span>
+          <input
+            type="checkbox"
+            checked={checklist.daylight}
+            onChange={(e) =>
+              setChecklist({ ...checklist, daylight: e.target.checked })
+            }
+          />
+        </label>
+
+        <label style={styles.checkRow}>
+          <span style={styles.checkText}>{t("uploadScan.centered")}</span>
+          <input
+            type="checkbox"
+            checked={checklist.centered}
+            onChange={(e) =>
+              setChecklist({ ...checklist, centered: e.target.checked })
+            }
+          />
+        </label>
+
+        <label style={styles.checkRow}>
+          <span style={styles.checkText}>{t("uploadScan.clear")}</span>
+          <input
+            type="checkbox"
+            checked={checklist.clear}
+            onChange={(e) =>
+              setChecklist({ ...checklist, clear: e.target.checked })
+            }
+          />
+        </label>
       </div>
 
-      <p style={styles.counter}>Uploaded {uploadedCount} / 3 images required</p>
+      <div style={styles.counterCard}>
+        {t(
+          "uploadScan.uploadedCounter",
+          "Uploaded {{count}} / 3 images required",
+          { count: uploadedCount }
+        )}
+      </div>
 
-      {!hasSideImage && (
-        <p style={styles.helperText}>
-          Please upload the `Side View` image. It is required to confirm the scan
-          is actually a cow.
-        </p>
-      )}
+      {scanError && <div style={styles.errorCard}>{scanError}</div>}
 
       <button
         style={{
           ...styles.uploadBtn,
           background:
             uploadedCount >= 3 && checklistCompleted && hasSideImage
-              ? "var(--primary)"
+              ? "linear-gradient(135deg, #219653 0%, #34b566 100%)"
               : "#d1d5db",
+          cursor:
+            uploadedCount >= 3 && checklistCompleted && hasSideImage && !scanning
+              ? "pointer"
+              : "not-allowed",
         }}
-        disabled={uploadedCount < 3 || !checklistCompleted || !hasSideImage || scanning}
+        disabled={
+          scanning ||
+          uploadedCount < 3 ||
+          !checklistCompleted ||
+          !hasSideImage
+        }
         onClick={handleScan}
       >
-        {scanning
-          ? "Analyzing images..."
-          : !hasSideImage
-          ? "Upload Side View First"
-          : uploadedCount < 3
-          ? `Upload ${3 - uploadedCount} more image(s)`
-          : !checklistCompleted
-          ? "Complete checklist"
-          : "Upload & Scan"}
+        {scanning ? (
+          <span style={styles.scanningInner}>
+            <span style={styles.spinner} />
+            {t("uploadScan.scanning", "Scanning…")}
+          </span>
+        ) : uploadedCount < 3 ? (
+          t("uploadScan.uploadMore", "Upload {{count}} more image(s)", {
+            count: 3 - uploadedCount,
+          })
+        ) : !checklistCompleted ? (
+          t("uploadScan.completeChecklist")
+        ) : !hasSideImage ? (
+          t("uploadScan.sideRequired", "Side view image is required")
+        ) : (
+          t("uploadScan.uploadAndScan")
+        )}
       </button>
-
-      {scanning && (
-        <div style={styles.loadingBox}>
-          <div style={styles.spinner} />
-          <p style={styles.loadingText}>Running AI detection...</p>
-        </div>
-      )}
-
-      {scanError && (
-        <div style={styles.errorBox}>
-          <span>{scanError}</span>
-        </div>
-      )}
 
       {previewImage && (
         <div style={styles.modal} onClick={() => setPreviewImage(null)}>
           <img src={previewImage} style={styles.modalImage} alt="preview" />
-          <button style={styles.modalClose} onClick={() => setPreviewImage(null)}>
-            X
+          <button
+            style={styles.modalClose}
+            onClick={() => setPreviewImage(null)}
+          >
+            ×
           </button>
+        </div>
+      )}
+
+      {showGuide && (
+        <div style={styles.guideOverlay} onClick={() => setShowGuide(false)}>
+          <div
+            style={styles.guideModal}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={styles.guideTitle}>
+              {t("uploadScan.uploadGuide")}
+            </div>
+            <p style={styles.guideText}>{t("uploadScan.guideText1")}</p>
+            <p style={styles.guideText}>{t("uploadScan.guideText2")}</p>
+            <button
+              style={styles.guideBtn}
+              onClick={() => setShowGuide(false)}
+            >
+              {t("common.ok")}
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -281,11 +359,14 @@ export default function UploadScan() {
 }
 
 function UploadTile({ title, optional, image, onChange, onDrop, onRemove, onPreview }) {
+  const { t } = useLanguage();
   return (
-    <div style={styles.card}>
+    <div style={styles.tileCard}>
       <div style={styles.tileHeader}>
         <span>{title}</span>
-        {optional && <span style={styles.optional}>Optional</span>}
+        {optional && (
+          <span style={styles.optional}>{t("common.optional")}</span>
+        )}
       </div>
 
       <label
@@ -308,7 +389,7 @@ function UploadTile({ title, optional, image, onChange, onDrop, onRemove, onPrev
               style={styles.preview}
               onClick={(e) => {
                 e.preventDefault();
-                onPreview(URL.createObjectURL(image));
+                if (onPreview) onPreview(URL.createObjectURL(image));
               }}
             />
             <button
@@ -319,13 +400,15 @@ function UploadTile({ title, optional, image, onChange, onDrop, onRemove, onPrev
                 onRemove();
               }}
             >
-              X
+              ×
             </button>
           </div>
         ) : (
           <div style={styles.uploadContent}>
             <span style={styles.plus}>+</span>
-            <span style={styles.uploadText}>Upload or Drag Image</span>
+            <span style={styles.uploadText}>
+              {t("uploadScan.uploadOrDrag")}
+            </span>
           </div>
         )}
       </label>
@@ -335,81 +418,149 @@ function UploadTile({ title, optional, image, onChange, onDrop, onRemove, onPrev
 
 const styles = {
   container: {
-    maxWidth: "520px",
-    margin: "auto",
-    padding: "20px",
-    background: "var(--background)",
     minHeight: "100vh",
-    fontFamily: "sans-serif",
+    background: "var(--background)",
+    padding: "16px",
     color: "var(--text)",
+    fontFamily: "Georgia, 'Times New Roman', serif",
+    position: "relative",
   },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    marginBottom: "20px",
+
+  hero: {
+    padding: "18px",
+    borderRadius: "28px",
+    background: "linear-gradient(135deg, #218a4d 0%, #39b86b 100%)",
+    color: "white",
+    boxShadow: "0 18px 34px rgba(33, 138, 77, 0.2)",
+    marginBottom: "16px",
   },
+
   backBtn: {
-    border: "none",
-    background: "var(--card)",
-    padding: "8px 12px",
-    borderRadius: "8px",
+    width: "40px",
+    height: "40px",
+    borderRadius: "14px",
+    border: "1px solid rgba(255,255,255,0.2)",
+    background: "rgba(255,255,255,0.14)",
+    color: "white",
+    fontSize: "24px",
     cursor: "pointer",
+    marginBottom: "18px",
+    padding: 0,
+  },
+
+  eyebrow: {
+    fontSize: "12px",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+    fontWeight: "700",
+    opacity: 0.85,
+  },
+
+  heroTitle: {
+    margin: "10px 0 6px",
+    fontSize: "28px",
+  },
+
+  heroText: {
+    margin: 0,
     fontSize: "14px",
-    color: "var(--text)",
+    lineHeight: 1.6,
+    color: "rgba(255,255,255,0.88)",
   },
+
   list: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "14px",
-    marginBottom: "20px",
+    display: "grid",
+    gap: "12px",
+    marginBottom: "14px",
   },
-  card: {
+
+  tileCard: {
     background: "var(--card)",
     padding: "16px",
-    borderRadius: "14px",
+    borderRadius: "24px",
+    boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)",
+    border: "1px solid var(--app-border)",
   },
+
+  card: {
+    background: "var(--card)",
+    padding: "18px",
+    borderRadius: "24px",
+    boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)",
+    border: "1px solid var(--app-border)",
+    marginBottom: "14px",
+  },
+
+  cardTitle: {
+    fontSize: "18px",
+    fontWeight: "700",
+    color: "var(--text)",
+    marginBottom: "12px",
+  },
+
   tileHeader: {
     display: "flex",
     justifyContent: "space-between",
     marginBottom: "10px",
-    fontWeight: "600",
+    fontWeight: "700",
+    color: "var(--text)",
   },
+
   optional: {
     fontSize: "12px",
     color: "var(--text-secondary)",
   },
+
   uploadBox: {
-    border: "1.5px solid #ffffff",
-    borderRadius: "12px",
-    height: "150px",
+    border: "2px dashed var(--success-border)",
+    borderRadius: "20px",
+    minHeight: "150px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    background: "#0f172a",
+    background: "linear-gradient(180deg, var(--card) 0%, var(--background) 100%)",
     cursor: "pointer",
   },
+
   uploadContent: {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    gap: "6px",
+    gap: "8px",
     color: "var(--text-secondary)",
   },
-  plus: { fontSize: "28px" },
-  uploadText: { fontSize: "13px" },
+
+  plus: {
+    width: "42px",
+    height: "42px",
+    borderRadius: "14px",
+    background: "var(--success-soft)",
+    color: "var(--success-text)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: "28px",
+    fontWeight: "700",
+  },
+
+  uploadText: {
+    fontSize: "13px",
+    fontWeight: "700",
+  },
+
   previewContainer: {
     position: "relative",
     width: "100%",
     height: "140px",
   },
+
   preview: {
     width: "100%",
     height: "140px",
     objectFit: "cover",
-    borderRadius: "10px",
-    cursor: "zoom-in",
+    borderRadius: "18px",
   },
+
   removeBtn: {
     position: "absolute",
     top: "8px",
@@ -418,108 +569,152 @@ const styles = {
     color: "#fff",
     border: "none",
     borderRadius: "50%",
-    width: "26px",
-    height: "26px",
+    width: "28px",
+    height: "28px",
     cursor: "pointer",
-    fontSize: "12px",
+    fontSize: "16px",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
   },
+
   checkRow: {
     display: "grid",
     gridTemplateColumns: "1fr 30px",
     alignItems: "center",
-    background: "var(--input)",
-    padding: "12px 16px",
-    borderRadius: "10px",
+    background: "var(--background)",
+    padding: "14px 16px",
+    borderRadius: "16px",
     marginBottom: "10px",
     fontSize: "14px",
+    border: "1px solid var(--app-border)",
   },
+
   checkText: {
-    fontWeight: "500",
+    fontWeight: "700",
+    color: "var(--text)",
   },
-  counter: {
+
+  counterCard: {
     textAlign: "center",
     marginBottom: "12px",
     color: "var(--text-secondary)",
+    background: "var(--card)",
+    borderRadius: "18px",
+    padding: "14px",
+    border: "1px solid var(--app-border)",
   },
-  helperText: {
-    textAlign: "center",
+
+  errorCard: {
+    background: "var(--danger-soft, #fee2e2)",
+    color: "var(--danger-text, #991b1b)",
+    border: "1px solid var(--danger-border, #ef4444)",
+    borderRadius: "16px",
+    padding: "12px 16px",
     marginBottom: "12px",
-    color: "#b45309",
-    fontSize: "13px",
-    lineHeight: 1.5,
+    fontSize: "14px",
+    fontWeight: "600",
   },
+
   uploadBtn: {
     width: "100%",
-    padding: "14px",
+    padding: "16px",
     border: "none",
-    borderRadius: "12px",
-    fontSize: "16px",
-    fontWeight: "600",
-    cursor: "pointer",
-    color: "#fff",
+    borderRadius: "18px",
+    fontSize: "15px",
+    fontWeight: "700",
+    color: "white",
+    transition: "opacity 0.2s",
   },
-  loadingBox: {
+
+  scanningInner: {
     display: "flex",
-    flexDirection: "column",
     alignItems: "center",
-    padding: "24px 0",
+    justifyContent: "center",
+    gap: "10px",
   },
-  loadingText: {
-    marginTop: "12px",
-    color: "var(--text-secondary)",
-    fontSize: "14px",
-  },
+
   spinner: {
-    width: "40px",
-    height: "40px",
-    border: "4px solid #334155",
-    borderTop: "4px solid var(--primary, #6366f1)",
+    display: "inline-block",
+    width: "16px",
+    height: "16px",
+    border: "2px solid rgba(255,255,255,0.4)",
+    borderTopColor: "white",
     borderRadius: "50%",
     animation: "spin 0.8s linear infinite",
   },
-  errorBox: {
-    marginTop: "14px",
-    padding: "12px 16px",
-    background: "#ef444420",
-    border: "1px solid #ef4444",
-    borderRadius: "10px",
-    color: "#ef4444",
-    fontSize: "14px",
-  },
+
   modal: {
-    position: "fixed",
-    top: 0,
-    left: 0,
-    width: "100%",
-    height: "100%",
-    background: "rgba(0,0,0,0.85)",
+    position: "absolute",
+    inset: 0,
+    background: "rgba(0,0,0,0.8)",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
     zIndex: 1000,
   },
+
   modalImage: {
     maxWidth: "90%",
-    maxHeight: "90%",
-    borderRadius: "10px",
+    maxHeight: "80%",
+    borderRadius: "18px",
   },
+
   modalClose: {
     position: "absolute",
     top: "20px",
-    right: "30px",
-    fontSize: "24px",
+    right: "20px",
+    fontSize: "30px",
     background: "none",
     border: "none",
     color: "#fff",
     cursor: "pointer",
   },
-};
 
-if (typeof document !== "undefined") {
-  const style = document.createElement("style");
-  style.textContent = `@keyframes spin { to { transform: rotate(360deg); } }`;
-  document.head.appendChild(style);
-}
+  guideOverlay: {
+    position: "absolute",
+    inset: 0,
+    background: "var(--overlay)",
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    paddingTop: "72px",
+    zIndex: 1200,
+    backdropFilter: "blur(4px)",
+  },
+
+  guideModal: {
+    width: "calc(100% - 32px)",
+    background: "linear-gradient(180deg, var(--card) 0%, var(--background) 100%)",
+    borderRadius: "24px",
+    padding: "20px",
+    boxShadow: "0 18px 36px rgba(0,0,0,0.18)",
+    border: "1px solid var(--app-border)",
+  },
+
+  guideTitle: {
+    fontSize: "20px",
+    fontWeight: "700",
+    color: "var(--text)",
+    marginBottom: "12px",
+  },
+
+  guideText: {
+    margin: "0 0 12px",
+    color: "var(--text-secondary)",
+    fontSize: "14px",
+    lineHeight: 1.6,
+  },
+
+  guideBtn: {
+    width: "100%",
+    marginTop: "8px",
+    padding: "14px",
+    border: "none",
+    borderRadius: "16px",
+    background: "linear-gradient(135deg, #219653 0%, #34b566 100%)",
+    color: "white",
+    fontWeight: "700",
+    cursor: "pointer",
+  },
+};

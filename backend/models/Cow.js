@@ -1,55 +1,84 @@
 const mongoose = require("mongoose");
 
-const cowSchema = new mongoose.Schema({
-  owner: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
-    required: true,
+// Sub-schema for each individual vaccination slot
+const vaccinationSlotSchema = new mongoose.Schema(
+  {
+    date: { type: String, default: "" },   // "YYYY-MM-DD"
+    time: { type: String, default: "" },   // "HH:MM"
+    doctor: { type: String, default: "" },
+    completed: { type: Boolean, default: false },
   },
-  ownerName: {
-    type: String,
-    required: true,
-  },
-  cowName: {
-    type: String,
-    required: true,
-  },
-  gender: {
-    type: String,
-    required: true,
-  },
-  milkProduction: {
-    type: Number,
-  },
-  dateOfBirth: {
-    type: Date,
-    required: true,
-  },
-  ageYears: {
-    type: Number,
-  },
-  ageMonths: {
-    type: Number,
-  },
- vaccinationsDone: {
-  type: Number,
-  required: true,
-  min: 0   // 👈 prevents negative values
-},
+  { _id: true }
+);
 
-vaccinationsPending: {
-  type: Number,
-  required: true,
-  min: 0   // 👈 prevents negative values
-},
+const cowSchema = new mongoose.Schema(
+  {
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    ownerName: {
+      type: String,
+      required: true,
+    },
+    cowName: {
+      type: String,
+      required: true,
+    },
+    gender: {
+      type: String,
+      required: true,
+    },
+    milkProduction: {
+      type: Number,
+    },
+    dateOfBirth: {
+      type: Date,
+      required: true,
+    },
+    ageYears: {
+      type: Number,
+    },
+    ageMonths: {
+      type: Number,
+    },
 
-  photo: {
-    type: String, // store image path
+    vaccinationsDone: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    vaccinationsPending: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    // Legacy single-slot fields — kept for backward compatibility
+    pendingVaccinationDate: {
+      type: Date,
+      default: null,
+    },
+    pendingVaccinationDoctor: {
+      type: String,
+      default: "",
+    },
+
+    // NEW — one entry per pending vaccination
+    vaccinationSlots: {
+      type: [vaccinationSlotSchema],
+      default: [],
+    },
+
+    photo: {
+      type: String,
+    },
+    healthReport: {
+      type: String,
+    },
   },
-  healthReport: {
-    type: String, // store file path
-  },
-}, { timestamps: true });
+  { timestamps: true }
+);
 
 module.exports = mongoose.model("Cow", cowSchema);
-

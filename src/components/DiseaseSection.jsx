@@ -21,21 +21,24 @@ return (
 const styles = {
 
 card:{
-background:"#ffffff",
+background:"var(--card)",
 padding:"20px",
 borderRadius:"12px",
 marginBottom:"20px",
-boxShadow:"0 4px 10px rgba(0,0,0,0.05)"
+boxShadow:"0 4px 10px rgba(0,0,0,0.05)",
+border:"1px solid var(--app-border)",
+color:"var(--text)"
 },
 
 heading:{
-color:"#166534",
+color:"var(--success-text)",
 marginBottom:"10px"
 },
 
 content:{
 fontSize:"15px",
-lineHeight:"1.6"
+lineHeight:"1.6",
+color:"var(--text-secondary)"
 }
 
 };

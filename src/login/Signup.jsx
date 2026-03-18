@@ -2,16 +2,14 @@ import React, { useState, useEffect } from "react";
 import "./login.css";
 import signupImg from "../images/signup.png";
 import google from "../images/google.png";
-import {
-  signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
-} from "firebase/auth";
+import { signInWithPopup, signInWithRedirect, getRedirectResult } from "firebase/auth";
 import { auth, provider } from "../firebase";
 import emailjs from "@emailjs/browser";
 import { useNavigate } from "react-router-dom";
+import { useLanguage } from "../context/useLanguage";
 
 export default function Signup() {
+  const { t } = useLanguage();
   const [form, setForm] = useState({
     name: "",
     mobile: "",
@@ -26,20 +24,17 @@ export default function Signup() {
   const [otpVerified, setOtpVerified] = useState(false);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
   const [otpTimer, setOtpTimer] = useState(60);
   const [showResend, setShowResend] = useState(false);
-
-  // 🔐 UI-only password state (already present – unchanged)
   const [passwordTouched, setPasswordTouched] = useState(false);
   const [confirmTouched, setConfirmTouched] = useState(false);
-
   const [showPassword, setShowPassword] = useState(false);
-const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const navigate = useNavigate();
-  const isValidPassword = (password) =>
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(password);
+
+  const isValidPassword = (currentPassword) =>
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(currentPassword);
 
   useEffect(() => {
     navigator.geolocation.getCurrentPosition((pos) => {
@@ -47,34 +42,33 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     });
   }, []);
 
-useEffect(() => {
-  getRedirectResult(auth).then((result) => {
-    if (result?.user) {
-      setForm((prev) => ({
-        ...prev,
-        name: result.user.displayName || "",
-        email: result.user.email || "",
-      }));
-      // DO NOT auto-verify OTP
-    }
-  });
-}, []);
+  useEffect(() => {
+    getRedirectResult(auth).then((result) => {
+      if (result?.user) {
+        setForm((prev) => ({
+          ...prev,
+          name: result.user.displayName || "",
+          email: result.user.email || "",
+        }));
+      }
+    });
+  }, []);
 
   useEffect(() => {
-  let interval;
+    let interval;
 
-  if (otpSent && otpTimer > 0) {
-    interval = setInterval(() => {
-      setOtpTimer((prev) => prev - 1);
-    }, 1000);
-  }
+    if (otpSent && otpTimer > 0) {
+      interval = setInterval(() => {
+        setOtpTimer((prev) => prev - 1);
+      }, 1000);
+    }
 
-  if (otpTimer === 0) {
-    setShowResend(true);
-  }
+    if (otpTimer === 0) {
+      setShowResend(true);
+    }
 
-  return () => clearInterval(interval);
-}, [otpSent, otpTimer]);
+    return () => clearInterval(interval);
+  }, [otpSent, otpTimer]);
 
   const googleSignup = async () => {
     if (window.innerWidth < 768) {
@@ -92,7 +86,7 @@ useEffect(() => {
 
   const getLocation = () => {
     if (!navigator.geolocation) {
-      alert("Location not supported");
+      alert(t("auth.locationNotSupported"));
       return;
     }
 
@@ -119,13 +113,13 @@ useEffect(() => {
 
           setForm((prev) => ({
             ...prev,
-            village: `${area}${city ? ", " + city : ""}`,
+            village: `${area}${city ? `, ${city}` : ""}`,
           }));
         } catch {
-          alert("Unable to fetch location");
+          alert(t("auth.unableToFetchLocation"));
         }
       },
-      () => alert("Location permission denied"),
+      () => alert(t("auth.locationPermissionDenied")),
     );
   };
 
@@ -147,72 +141,62 @@ useEffect(() => {
     setForm({ ...form, email: e.target.value });
   };
 
-  const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const isValidEmail = (currentEmail) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(currentEmail);
 
   const sendOtp = () => {
-  if (
-    !form.name ||
-    !form.mobile ||
-    !form.village ||
-    !form.email ||
-    !isValidEmail(form.email)
-  ) {
-    alert("Please fill all required fields correctly");
-    return;
-  }
+    if (!form.name || !form.mobile || !form.village || !form.email || !isValidEmail(form.email)) {
+      alert(t("auth.fillRequiredCorrectly"));
+      return;
+    }
 
-  const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
-  setGeneratedOtp(newOtp);
-  setOtpSent(true);
-  setOtpTimer(60);
-  setShowResend(false);   // 🔥 Reset resend button
-  setOtp("");             // 🔥 Clear old OTP input
+    setGeneratedOtp(newOtp);
+    setOtpSent(true);
+    setOtpTimer(60);
+    setShowResend(false);
+    setOtp("");
 
-  emailjs.send(
-    "service_mj99z0u",
-    "template_zui8h1l",
-    {
-      to_email: form.email,
-      to_name: form.name || "User",
-      otp: newOtp,
-    },
-    "DQtGufAKcu7qTOoOA"
-  );
-};
+    emailjs.send(
+      "service_mj99z0u",
+      "template_zui8h1l",
+      {
+        to_email: form.email,
+        to_name: form.name || "User",
+        otp: newOtp,
+      },
+      "DQtGufAKcu7qTOoOA",
+    );
+  };
 
-const verifyOtp = () => {
-  if (otp.trim() === generatedOtp) {
-    setOtpVerified(true);
-    setOtpSent(false); // VERY IMPORTANT
-    alert("OTP verified successfully");
-  } else {
-    alert("Invalid OTP");
-  }
-};
-
+  const verifyOtp = () => {
+    if (otp.trim() === generatedOtp) {
+      setOtpVerified(true);
+      setOtpSent(false);
+      alert(t("auth.otpVerified"));
+    } else {
+      alert(t("auth.invalidOtp"));
+    }
+  };
 
   const handleSignup = async () => {
-
     if (!otpVerified) {
-  alert("Please verify OTP first");
-  return;
-}
+      alert(t("auth.verifyOtpFirst"));
+      return;
+    }
 
     if (!password || !confirmPassword) {
-      alert("Please enter password");
+      alert(t("auth.enterPassword"));
       return;
     }
 
     if (!isValidPassword(password)) {
-      alert(
-        "Password must contain:\n• Minimum 8 characters\n• One uppercase\n• One lowercase\n• One number\n• One special character",
-      );
+      alert(t("auth.passwordRuleAlert"));
       return;
     }
 
     if (password !== confirmPassword) {
-      alert("Passwords do not match");
+      alert(t("auth.passwordsDoNotMatch"));
       return;
     }
 
@@ -222,11 +206,11 @@ const verifyOtp = () => {
       email: form.email,
       location: form.village,
       role: form.role,
-      password: password,
+      password,
     };
 
     try {
-      const res = await fetch("http://localhost:3000/api/auth/signup", {
+      const res = await fetch("http://localhost:5000/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(userData),
@@ -235,197 +219,194 @@ const verifyOtp = () => {
       const data = await res.json();
 
       if (res.ok) {
-  alert("Account created successfully");
-
-  // optional: auto login
-  localStorage.setItem("user", JSON.stringify(userData));
-
-  navigate("/login");
-}
- else {
+        alert(t("auth.accountCreated"));
+        localStorage.setItem("user", JSON.stringify(userData));
+        navigate("/login");
+      } else {
         alert(data.message);
       }
     } catch {
-      alert("Server error");
+      alert(t("auth.serverError"));
     }
   };
 
-  console.log("otpVerified:", otpVerified);
-console.log("OTP SENT:", otpSent);
-console.log("OTP VERIFIED:", otpVerified);
-
   return (
-    <div className="login-screen">
-      <div className="login-container">
-        <img src={signupImg} className="top-img" alt="signup" />
-        <h1>Create Account</h1>
+    <div className="auth-page">
+      <div className="auth-brand">
+        <div className="auth-brand-mark">L</div>
+        <div>
+          <div className="auth-brand-title">LSDGuard</div>
+          <div className="auth-brand-sub">{t("auth.brandSub")}</div>
+        </div>
+      </div>
 
-        <div className="card">
-          <input
-            placeholder="Full Name"
-            value={form.name}
-            onChange={handleNameChange}
-          />
-
-          <input
-            placeholder="Mobile Number"
-            value={form.mobile}
-            onChange={handleMobileChange}
-            maxLength={10}
-          />
-
-          <input
-            placeholder="Email"
-            value={form.email}
-            onChange={handleEmailChange}
-            style={{
-              borderColor: form.email && !isValidEmail(form.email) ? "red" : "",
-            }}
-          />
-
-          <div className="location-box">
-            <input
-              placeholder="Village / Area"
-              value={form.village}
-              onChange={(e) => setForm({ ...form, village: e.target.value })}
-            />
-            <button type="button" className="loc-btn" onClick={getLocation}>
-              Use My Location
-            </button>
+      <div className="auth-shell signup-shell">
+        <div className="auth-visual signup-visual">
+          <img src={signupImg} className="auth-hero-image" alt="signup" />
+          <div className="auth-visual-card">
+            <h2>{t("auth.signupVisualTitle")}</h2>
+            <p>{t("auth.signupVisualText")}</p>
           </div>
 
-          <select
-            className="role-select"
-            value={form.role}
-            onChange={(e) => setForm({ ...form, role: e.target.value })}
-          >
-            <option value="">Select Role</option>
-            <option value="Farmer">Farmer</option>
-            <option value="Vet">Vet</option>
-          </select>
-{/* VERIFY WITH OTP BUTTON */}
-{/* STEP 1 — Send OTP */}
-{!otpSent && !otpVerified && (
-  <button type="button" className="signin-btn" onClick={sendOtp}>
-    Verify With OTP
-  </button>
-)}
+          <div className="auth-metric-grid">
+            <div><strong>10K+</strong><span>{t("auth.farmers")}</span></div>
+            <div><strong>1.2L+</strong><span>{t("auth.scans")}</span></div>
+            <div><strong>18</strong><span>{t("auth.states")}</span></div>
+            <div><strong>95%</strong><span>{t("auth.accuracy")}</span></div>
+          </div>
+        </div>
 
-{/* STEP 2 — Enter & Verify OTP */}
-{otpSent && !otpVerified && (
-  <>
-    <input
-      placeholder="Enter OTP"
-      value={otp}
-      onChange={(e) => setOtp(e.target.value)}
-    />
+        <div className="auth-panel">
+          <div className="auth-panel-head">
+            <p className="auth-kicker">{t("common.getStarted")}</p>
+            <h1 className="auth-title">{t("auth.createAccount")}</h1>
+            <p className="auth-subtitle">{t("auth.signupSubtitle")}</p>
+          </div>
 
-    <p style={{ fontSize: "13px", color: "gray" }}>
-      Time remaining: {otpTimer}s
-    </p>
+          <div className="card auth-form-card">
+            <div className="field-label">{t("auth.fullName")}</div>
+            <input placeholder={t("auth.fullName")} value={form.name} onChange={handleNameChange} />
 
-    {showResend && (
-      <button type="button" className="signin-btn" onClick={sendOtp}>
-        Resend OTP
-      </button>
-    )}
+            <div className="field-label">{t("auth.mobileNumber")}</div>
+            <input
+              placeholder={t("auth.mobileNumber")}
+              value={form.mobile}
+              onChange={handleMobileChange}
+              maxLength={10}
+            />
 
-    <button type="button" className="signin-btn" onClick={verifyOtp}>
-      Verify OTP
-    </button>
-  </>
-)}
+            <div className="field-label">{t("auth.emailAddress")}</div>
+            <input
+              placeholder={t("auth.email")}
+              value={form.email}
+              onChange={handleEmailChange}
+              style={{ borderColor: form.email && !isValidEmail(form.email) ? "red" : "" }}
+            />
 
-          {otpVerified && (
-            <>
-<div className="password-field">
-  <input
-    type={showPassword ? "text" : "password"}
-    placeholder="Create Password"
-    value={password}
-    onChange={(e) => {
-      setPassword(e.target.value);
-      setPasswordTouched(true);
-    }}
-  />
+            <div className="field-label">{t("auth.villageArea")}</div>
+            <div className="location-box">
+              <input
+                placeholder={t("auth.villageArea")}
+                value={form.village}
+                onChange={(e) => setForm({ ...form, village: e.target.value })}
+              />
+              <button type="button" className="loc-btn" onClick={getLocation}>
+                {t("auth.useMyLocation")}
+              </button>
+            </div>
 
-  <span
-    className="toggle-eye"
-    onClick={() => setShowPassword(!showPassword)}
-  >
-    {showPassword ? "🙈" : "👁"}
-  </span>
-</div>
+            <div className="field-label">{t("common.role")}</div>
+            <select
+              className="role-select"
+              value={form.role}
+              onChange={(e) => setForm({ ...form, role: e.target.value })}
+            >
+              <option value="">{t("auth.selectRole")}</option>
+              <option value="Farmer">{t("auth.farmer")}</option>
+              <option value="Vet">{t("auth.vet")}</option>
+            </select>
 
+            {!otpSent && !otpVerified && (
+              <button type="button" className="signin-btn" onClick={sendOtp}>
+                {t("auth.verifyWithOtp")}
+              </button>
+            )}
 
-              {/* ✅ Password rules shown ONLY when user starts typing */}
-              {passwordTouched && !isValidPassword(password) && (
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "red",
+            {otpSent && !otpVerified && (
+              <>
+                <div className="field-label">{t("auth.enterOtp")}</div>
+                <input placeholder={t("auth.otpPlaceholder")} value={otp} onChange={(e) => setOtp(e.target.value)} />
 
-                    fontStyle: "italic",
-                    textAlign: "justify",
-                    lineHeight: "1.6",
-                    marginBottom: "10px",
-                  }}
-                >
-                  • Minimum 8 characters
-                  <br />
-                  • At least one uppercase letter
-                  <br />
-                  • At least one lowercase letter
-                  <br />
-                  • At least one number
-                  <br />• At least one special character
+                <p className="auth-helper-text">{t("auth.timeRemaining")}: {otpTimer}s</p>
+
+                {showResend && (
+                  <button type="button" className="signin-btn" onClick={sendOtp}>
+                    {t("auth.resendOtp")}
+                  </button>
+                )}
+
+                <button type="button" className="signin-btn" onClick={verifyOtp}>
+                  {t("auth.verifyOtp")}
+                </button>
+              </>
+            )}
+
+            {otpVerified && (
+              <>
+                <div className="field-label">{t("auth.createPassword")}</div>
+                <div className="password-field">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder={t("auth.createPasswordPlaceholder")}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setPasswordTouched(true);
+                    }}
+                  />
+
+                  <span className="toggle-eye" onClick={() => setShowPassword(!showPassword)}>
+                    {showPassword ? t("auth.hide") : t("auth.show")}
+                  </span>
                 </div>
-              )}
-<div className="password-field">
-  <input
-    type={showConfirmPassword ? "text" : "password"}
-    placeholder="Confirm Password"
-    value={confirmPassword}
-    onChange={(e) => {
-      setConfirmPassword(e.target.value);
-      setConfirmTouched(true);
-    }}
-  />
 
-  <span
-    className="toggle-eye"
-    onClick={() =>
-      setShowConfirmPassword(!showConfirmPassword)
-    }
-  >
-    {showConfirmPassword ? "🙈" : "👁"}
-  </span>
-</div>
+                {passwordTouched && !isValidPassword(password) && (
+                  <div className="auth-error-box">
+                    • {t("auth.passwordRule1")}
+                    <br />
+                    • {t("auth.passwordRule2")}
+                    <br />
+                    • {t("auth.passwordRule3")}
+                    <br />
+                    • {t("auth.passwordRule4")}
+                    <br />
+                    • {t("auth.passwordRule5")}
+                  </div>
+                )}
 
+                <div className="field-label">{t("auth.confirmPassword")}</div>
+                <div className="password-field">
+                  <input
+                    type={showConfirmPassword ? "text" : "password"}
+                    placeholder={t("auth.confirmPasswordPlaceholder")}
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      setConfirmTouched(true);
+                    }}
+                  />
 
-              {/* ✅ Live mismatch check BELOW confirm field */}
-              {confirmTouched && password !== confirmPassword && (
-                <p style={{ fontSize: "12px", color: "red" }}>
-                  Password does not match, re-enter password
-                </p>
-              )}
-            </>
-          )}
+                  <span
+                    className="toggle-eye"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  >
+                    {showConfirmPassword ? t("auth.hide") : t("auth.show")}
+                  </span>
+                </div>
 
-          <button type="button" className="google-btn" onClick={googleSignup}>
-            <img src={google} alt="google" /> Continue with Google
-          </button>
-{otpVerified && (
-  <button type="button" className="signup-btn" onClick={handleSignup}>
-    Sign-Up
-  </button>
-)}
+                {confirmTouched && password !== confirmPassword && (
+                  <p className="auth-inline-error">{t("auth.passwordMismatchInline")}</p>
+                )}
+              </>
+            )}
 
-<p className="auth-switch">
-  Already have an account? Login
-</p>
+            <button type="button" className="google-btn" onClick={googleSignup}>
+              <img src={google} alt="google" /> {t("auth.continueWithGoogle")}
+            </button>
 
-          
+            {otpVerified && (
+              <button type="button" className="signup-btn" onClick={handleSignup}>
+                {t("auth.createAccount")}
+              </button>
+            )}
+
+            <p className="auth-switch">
+              {t("auth.alreadyHaveAccount")}{" "}
+              <span className="auth-link" onClick={() => navigate("/login")}>
+                {t("auth.signInLink")}
+              </span>
+            </p>
+          </div>
         </div>
       </div>
     </div>

@@ -1,264 +1,298 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useLanguage } from "../context/useLanguage";
 
-export default function HamburgerDrawer({ open, onClose, userName, user }) {
+export default function HamburgerDrawer({ open, onClose, userName, user, setTheme }) {
+  const navigate = useNavigate();
+  const [showThemeModal, setShowThemeModal] = useState(false);
+  const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const { language, setLanguage, availableLanguages, t } = useLanguage();
+  const currentLanguageName = t(`language.names.${language}`, language.toUpperCase());
 
-const navigate = useNavigate();
-const [showThemeModal,setShowThemeModal] = useState(false);
+  const changeTheme = (mode) => {
+    document.body.setAttribute("data-theme", mode);
+    document.documentElement.setAttribute("data-theme", mode);
+    localStorage.setItem("theme", mode);
+    if (setTheme) {
+      setTheme(mode);
+    }
+    setShowThemeModal(false);
+  };
 
-const changeTheme = (mode)=>{
-document.body.setAttribute("data-theme",mode);
-localStorage.setItem("theme",mode);
-setShowThemeModal(false);
-};
+  const changeLanguage = (nextLanguage) => {
+    setLanguage(nextLanguage);
+    setShowLanguageModal(false);
+  };
 
-if (!open) return null;
+  if (!open) return null;
 
-const logout = () => {
-localStorage.removeItem("user");
-navigate("/login");
-};
+  const logout = () => {
+    localStorage.removeItem("user");
+    navigate("/login");
+  };
 
-return (
+  return (
+    <div style={styles.overlay} onClick={onClose}>
+      <div style={styles.drawer} onClick={(e) => e.stopPropagation()}>
+        <div style={styles.profileSection} onClick={() => navigate("/edit-profile")}>
+          <div style={styles.avatar}>
+            {user?.profileImage ? (
+              <img
+                src={`http://localhost:5000/uploads/${user.profileImage}`}
+                alt="profile"
+                style={styles.avatarImg}
+              />
+            ) : (
+              "FP"
+            )}
+          </div>
 
-<div style={styles.overlay} onClick={onClose}>
+          <div style={{ flex: 1 }}>
+            <div style={styles.nameText}>{userName}</div>
+            <div style={styles.roleText}>{t("common.farmerProfile")}</div>
+          </div>
 
-<div style={styles.drawer} onClick={(e)=>e.stopPropagation()}>
+          <div style={styles.editMark}>{t("common.edit")}</div>
+        </div>
 
-{/* PROFILE */}
+        <div style={styles.sectionTitle}>{t("menu.healthMonitoring")}</div>
+        <div style={styles.item} onClick={() => navigate("/vaccination")}>{t("menu.vaccinationTracker")}</div>
+        <div style={styles.item} onClick={() => navigate("/disease-info")}>{t("menu.diseaseInformation")}</div>
+        <div style={styles.item} onClick={() => navigate("/notifications")}>{t("menu.notifications")}</div>
 
-<div style={styles.profileSection} onClick={()=>navigate("/edit-profile")}>
+        <div style={styles.sectionTitle}>{t("menu.settings")}</div>
+        <div style={styles.item} onClick={() => setShowThemeModal(true)}>{t("menu.appearance")}</div>
+        <div style={styles.item} onClick={() => setShowLanguageModal(true)}>
+          {t("menu.language")} - {currentLanguageName}
+        </div>
+        <div style={styles.item}>{t("menu.privacy")}</div>
 
-<div style={styles.avatar}>
+        <div style={styles.sectionTitle}>{t("menu.help")}</div>
+        <div style={styles.item} onClick={() => navigate("/help/scanner")}>
+          {t("menu.scannerHelp")}
+        </div>
+        <div style={styles.item} onClick={() => navigate("/help/contact")}>
+          {t("menu.contactSupport")}
+        </div>
+        <div style={styles.item} onClick={() => navigate("/help/about")}>
+          {t("menu.about")}
+        </div>
 
-{user?.profileImage ? (
+        <div style={styles.logout} onClick={logout}>{t("common.logout")}</div>
+      </div>
 
-<img
-src={`http://localhost:3000/uploads/${user.profileImage}`}
-alt="profile"
-style={styles.avatarImg}
-/>
+      {showThemeModal && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <h3 style={styles.modalTitle}>{t("menu.selectTheme")}</h3>
 
-) : (
+            <button style={styles.themeBtn} onClick={() => changeTheme("light")}>
+              {t("menu.lightTheme")}
+            </button>
 
-"👨‍🌾"
+            <button style={styles.themeBtn} onClick={() => changeTheme("dark")}>
+              {t("menu.darkTheme")}
+            </button>
 
-)}
+            <button style={styles.cancelBtn} onClick={() => setShowThemeModal(false)}>
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
 
-</div>
+      {showLanguageModal && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modal}>
+            <h3 style={styles.modalTitle}>{t("language.select")}</h3>
+            <p style={styles.modalText}>
+              {t("language.current")}: {currentLanguageName}
+            </p>
+            <p style={styles.modalHint}>{t("language.saveHint")}</p>
 
-<div style={{flex:1}}>
-<div style={{fontWeight:"600", color:"var(--text)"}}>
-{userName}
-</div>
-<div style={{fontSize:"12px",color:"var(--text-secondary)"}}>
-Farmer Profile
-</div>
-</div>
+            {availableLanguages.map((item) => (
+              <button
+                key={item.code}
+                style={{
+                  ...styles.themeBtn,
+                  ...(language === item.code ? styles.activeLanguageBtn : null),
+                }}
+                onClick={() => changeLanguage(item.code)}
+              >
+                {t(`language.names.${item.code}`, item.label)}
+              </button>
+            ))}
 
-<div style={{color:"var(--text)",cursor:"pointer"}}>✏</div>
-
-</div>
-
-{/* HEALTH MONITORING */}
-
-<div style={styles.sectionTitle}>Health Monitoring</div>
-
-<div style={styles.item} onClick={()=>navigate("/vaccination")}>
-💉 Vaccination Tracker
-</div>
-
-<div style={styles.item} onClick={()=>navigate("/disease-info")}>
-🦠 Disease Information
-</div>
-
-<div style={styles.item} onClick={()=>navigate("/notifications")}>
-🔔 Notifications
-</div>
-
-{/* SETTINGS */}
-
-<div style={styles.sectionTitle}>Settings</div>
-
-<div style={styles.item} onClick={()=>setShowThemeModal(true)}>
-🎨 Appearance
-</div>
-
-<div style={styles.item}>🌐 Language</div>
-<div style={styles.item}>🔐 Privacy & Data</div>
-
-{/* HELP */}
-
-<div style={styles.sectionTitle}>Help & Support</div>
-
-<div style={styles.item}>📘 How to use scanner</div>
-<div style={styles.item}>☎ Contact Support</div>
-<div style={styles.item}>ℹ About LSDGuard</div>
-
-{/* LOGOUT */}
-
-<div style={styles.logout} onClick={logout}>
-🚪 Logout
-</div>
-
-</div>
-
-
-{/* THEME MODAL */}
-
-{showThemeModal && (
-
-<div style={styles.modalOverlay}>
-
-<div style={styles.modal}>
-
-<h3 style={{marginBottom:"20px",color:"var(--text)"}}>
-Select Theme
-</h3>
-
-<button
-style={styles.themeBtn}
-onClick={()=>changeTheme("light")}
->
-☀ Light Theme
-</button>
-
-<button
-style={styles.themeBtn}
-onClick={()=>changeTheme("dark")}
->
-🌙 Dark Theme
-</button>
-
-<button
-style={styles.cancelBtn}
-onClick={()=>setShowThemeModal(false)}
->
-Cancel
-</button>
-
-</div>
-
-</div>
-
-)}
-
-</div>
-
-);
-
+            <button style={styles.cancelBtn} onClick={() => setShowLanguageModal(false)}>
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 const styles = {
+  overlay: {
+    position: "absolute",
+    inset: 0,
+    background: "var(--overlay)",
+    zIndex: 1000,
+    overflow: "hidden",
+    backdropFilter: "blur(4px)",
+  },
 
-overlay:{
-position:"fixed",
-top:0,
-left:0,
-width:"100%",
-height:"100%",
-background:"rgba(0,0,0,0.3)",
-zIndex:1000
-},
+  drawer: {
+    width: "280px",
+    height: "100%",
+    background: "linear-gradient(180deg, var(--card) 0%, var(--background) 100%)",
+    padding: "18px",
+    color: "var(--text)",
+    boxShadow: "10px 0 28px rgba(0,0,0,0.12)",
+    borderTopRightRadius: "24px",
+    borderBottomRightRadius: "24px",
+  },
 
-drawer:{
-width:"260px",
-height:"100%",
-background:"var(--card)",
-padding:"20px",
-color:"var(--text)"
-},
+  profileSection: {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    marginBottom: "18px",
+    cursor: "pointer",
+    background: "var(--input)",
+    padding: "12px",
+    borderRadius: "18px",
+  },
 
-profileSection:{
-display:"flex",
-alignItems:"center",
-gap:"10px",
-marginBottom:"20px",
-cursor:"pointer"
-},
+  avatar: {
+    width: "48px",
+    height: "48px",
+    borderRadius: "16px",
+    background: "linear-gradient(135deg, #2fb765 0%, #65c986 100%)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "white",
+    overflow: "hidden",
+    fontWeight: "700",
+  },
 
-avatar:{
-width:"45px",
-height:"45px",
-borderRadius:"50%",
-background:"#2fb765",
-display:"flex",
-alignItems:"center",
-justifyContent:"center",
-color:"white",
-overflow:"hidden"
-},
+  avatarImg: {
+    width: "100%",
+    height: "100%",
+    objectFit: "cover",
+  },
 
-avatarImg:{
-width:"100%",
-height:"100%",
-objectFit:"cover"
-},
+  nameText: {
+    fontWeight: "700",
+    color: "var(--text)",
+  },
 
-sectionTitle:{
-marginTop:"10px",
-marginBottom:"5px",
-fontWeight:"600",
-fontSize:"13px",
-color:"var(--text-secondary)"
-},
+  roleText: {
+    fontSize: "12px",
+    color: "var(--text-secondary)",
+    marginTop: "3px",
+  },
 
-item:{
-padding:"8px 0",
-cursor:"pointer",
-fontSize:"14px",
-color:"var(--text)"
-},
+  editMark: {
+    fontSize: "11px",
+    fontWeight: "700",
+    color: "var(--success-text)",
+  },
 
-logout:{
-marginTop:"20px",
-color:"red",
-cursor:"pointer"
-},
+  sectionTitle: {
+    marginTop: "14px",
+    marginBottom: "8px",
+    fontWeight: "700",
+    fontSize: "12px",
+    color: "var(--text-secondary)",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+  },
 
-/* THEME MODAL */
+  item: {
+    padding: "12px 10px",
+    cursor: "pointer",
+    fontSize: "14px",
+    color: "var(--text)",
+    borderRadius: "14px",
+  },
 
-modalOverlay:{
-position:"fixed",
-top:0,
-left:0,
-width:"100%",
-height:"100%",
-background:"rgba(0,0,0,0.5)",
-display:"flex",
-justifyContent:"center",
-alignItems:"center",
-zIndex:2000
-},
+  logout: {
+    marginTop: "22px",
+    color: "var(--danger-text)",
+    cursor: "pointer",
+    fontWeight: "700",
+    padding: "12px 10px",
+    borderRadius: "14px",
+    background: "var(--danger-soft)",
+    textAlign: "center",
+  },
 
-modal:{
-background:"var(--card)",
-padding:"25px",
-borderRadius:"16px",
-width:"260px",
-textAlign:"center"
-},
+  modalOverlay: {
+    position: "absolute",
+    inset: 0,
+    background: "var(--overlay-strong)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 2000,
+  },
 
-themeBtn:{
-width:"100%",
-padding:"12px",
-marginBottom:"10px",
-border:"none",
-borderRadius:"10px",
-background:"#2fb765",
-color:"white",
-fontWeight:"600",
-cursor:"pointer"
-},
+  modal: {
+    background: "var(--card)",
+    padding: "22px",
+    borderRadius: "22px",
+    width: "270px",
+    textAlign: "center",
+    boxShadow: "0 18px 34px rgba(0,0,0,0.18)",
+  },
 
-cancelBtn:{
-width:"100%",
-padding:"10px",
-border:"none",
-borderRadius:"10px",
-background:"#ccc",
-cursor:"pointer"
-}
+  modalTitle: {
+    margin: "0 0 18px",
+    color: "var(--text)",
+  },
 
+  modalText: {
+    margin: "0 0 8px",
+    color: "var(--text)",
+    fontSize: "14px",
+    fontWeight: "700",
+  },
+
+  modalHint: {
+    margin: "0 0 16px",
+    color: "var(--text-secondary)",
+    fontSize: "13px",
+    lineHeight: 1.5,
+  },
+
+  themeBtn: {
+    width: "100%",
+    padding: "13px",
+    marginBottom: "10px",
+    border: "none",
+    borderRadius: "14px",
+    background: "linear-gradient(135deg, #239554 0%, #3ac06c 100%)",
+    color: "white",
+    fontWeight: "700",
+    cursor: "pointer",
+  },
+
+  activeLanguageBtn: {
+    boxShadow: "0 0 0 2px rgba(35, 149, 84, 0.18)",
+    transform: "translateY(-1px)",
+  },
+
+  cancelBtn: {
+    width: "100%",
+    padding: "12px",
+    border: "none",
+    borderRadius: "14px",
+    background: "var(--input)",
+    cursor: "pointer",
+    color: "var(--text-secondary)",
+    fontWeight: "700",
+  },
 };

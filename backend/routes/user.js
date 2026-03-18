@@ -16,6 +16,21 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage });
 
+router.get("/:id", async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id).select("-password");
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    res.json(user);
+  } catch (err) {
+    console.log(err);
+    res.status(500).json({ message: "Failed to fetch user" });
+  }
+});
+
 router.put("/update/:id", upload.single("profileImage"), async (req, res) => {
   try {
 

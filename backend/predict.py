@@ -11,6 +11,8 @@ import torch.nn as nn
 from PIL import Image
 from torchvision import models, transforms
 
+from typing import List
+
 app = FastAPI()
 
 app.add_middleware(
@@ -157,7 +159,6 @@ def similarity_scores(img: Image.Image):
     )
     return cow_similarity, not_cow_similarity
 
-
 def validate_scan_images(images):
     validation = []
     valid_count = 0
@@ -165,10 +166,11 @@ def validate_scan_images(images):
     for img in images:
         cow_similarity, not_cow_similarity = similarity_scores(img)
         similarity_margin = cow_similarity - not_cow_similarity
+
         if NOT_COW_PROTOTYPE is None:
             is_valid = cow_similarity >= 0.22
         else:
-            is_valid = cow_similarity >= 0.72 and similarity_margin >= 0.015
+            is_valid = cow_similarity >= 0.60 and similarity_margin >= 0.005  # no batch_valid here
 
         if is_valid:
             valid_count += 1
@@ -187,9 +189,9 @@ def validate_scan_images(images):
     if NOT_COW_PROTOTYPE is None:
         batch_valid = valid_count >= 2 and avg_cow_similarity >= 0.28
     else:
-        batch_valid = valid_count >= 2 and avg_cow_similarity >= 0.73 and avg_margin >= 0.02
-    return batch_valid, validation
+        batch_valid = valid_count >= 1 and avg_cow_similarity >= 0.62 and avg_margin >= 0.008  # fixed thresholds
 
+    return batch_valid, validation
 
 def nodule_visibility_score(img: Image.Image) -> float:
     arr = np.asarray(img.resize((IMG_SIZE, IMG_SIZE)), dtype=np.float32) / 255.0
@@ -212,17 +214,13 @@ def predict_single(image_bytes: bytes) -> dict:
     tensor = classifier_transform(img).unsqueeze(0)
 
     with torch.no_grad():
-        base_prob = torch.sigmoid(classifier_model(tensor)).item() * 100.0
+        logit = classifier_model(tensor).item()
+        base_prob = torch.sigmoid(torch.tensor(logit)).item() * 100.0
+        print(f"logit={logit:.3f}, sigmoid={base_prob:.1f}%")
+        base_prob = 100.0 - base_prob  # ← ADD THIS LINE (fixes flipped labels)
 
     visibility = nodule_visibility_score(img)
-    visibility_boost = max(0.0, visibility - 45.0) * 0.22
-
-    if base_prob < 20:
-        visibility_boost *= 0.3
-    elif base_prob < 40:
-        visibility_boost *= 0.7
-
-    adjusted_prob = round(clamp(base_prob * 0.9 + visibility * 0.1 + visibility_boost), 1)
+    adjusted_prob = round(clamp(base_prob), 1)
     return {"score": adjusted_prob, "visibility": visibility}
 
 
@@ -234,9 +232,6 @@ def image_severity_level(score: float, visibility: float) -> int:
         2 if score < 60 else
         3
     )
-    # Boost level if nodules are clearly visible
-    if visibility >= 65 and score >= 25 and level < 3:
-        level += 1
     return level
 
 
@@ -244,19 +239,21 @@ SEVERITY_LABELS = {0: "None", 1: "Mild", 2: "Moderate", 3: "Severe"}
 
 
 @app.post("/predict")
-async def predict(
-    image1: UploadFile = File(...),
-    image2: UploadFile = File(...),
-    image3: UploadFile = File(...),
-):
+async def predict(images: List[UploadFile] = File(...)):
+    
+    # ✅ Validation: min 2, max 5 images
+    if len(images) < 2 or len(images) > 5:
+        raise HTTPException(status_code=400, detail="Upload between 2 to 5 images only.")
+
     image_bytes_list = []
     pil_images = []
 
-    for img_file in [image1, image2, image3]:
+    for img_file in images:
         data = await img_file.read()
         image_bytes_list.append(data)
         pil_images.append(load_image(data))
 
+    # ✅ Validate cow images
     batch_valid, validation_scores = validate_scan_images(pil_images)
     if not batch_valid:
         raise HTTPException(status_code=400, detail="Plz put cow images only.")
@@ -264,25 +261,22 @@ async def predict(
     scores = []
     visibility_scores = []
 
+    # ✅ Predict for ALL images
     for data in image_bytes_list:
         prediction = predict_single(data)
         scores.append(prediction["score"])
         visibility_scores.append(prediction["visibility"])
 
-    # Get severity level for each image individually
+    # ✅ Severity per image
     severity_levels = []
     for score, vis in zip(scores, visibility_scores):
         level = image_severity_level(score, vis)
         severity_levels.append(level)
 
-    # Sum severity levels across all 3 images (range 0–9)
+    # ✅ Total severity
     total_severity = sum(severity_levels)
 
-    # Map total to final label:
-    # 0       → None
-    # 1–2     → Mild
-    # 3–4     → Moderate
-    # 5+      → Severe
+    # ✅ Final severity logic
     if total_severity == 0:
         final_severity = "None"
     elif total_severity <= 2:
@@ -292,11 +286,12 @@ async def predict(
     else:
         final_severity = "Severe"
 
-    # Use max score as the displayed LSD % (worst-case image drives the result)
+    # ✅ Scores
     max_score = round(max(scores), 1)
     avg_score = round(sum(scores) / len(scores), 1)
 
     return {
+        "num_images": len(images),  # NEW 🔥
         "lsd_percent": max_score,
         "avg_score": avg_score,
         "per_image": scores,
