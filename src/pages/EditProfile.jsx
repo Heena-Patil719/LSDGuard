@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { getUserProfileImageUrl } from "../utils/image";
+import { useResolvedImage } from "../hooks/useResolvedImage";
 
 export default function EditProfile() {
   const navigate = useNavigate();
@@ -20,6 +22,9 @@ export default function EditProfile() {
 
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [imageBroken, setImageBroken] = useState(false);
+  const [locationLoading, setLocationLoading] = useState(false);
+  const resolvedPreview = useResolvedImage(preview);
 
   useEffect(() => {
     const loadUserProfile = async () => {
@@ -45,9 +50,8 @@ export default function EditProfile() {
 
         localStorage.setItem("user", JSON.stringify(data));
 
-        if (data.profileImage) {
-          setPreview(`${fileBase}/uploads/${data.profileImage}`);
-        }
+        setPreview(getUserProfileImageUrl(data));
+        setImageBroken(false);
       } catch (err) {
         console.error(err);
 
@@ -60,9 +64,8 @@ export default function EditProfile() {
             role: storedUser.role || "Farmer",
           });
 
-          if (storedUser.profileImage) {
-            setPreview(`${fileBase}/uploads/${storedUser.profileImage}`);
-          }
+          setPreview(getUserProfileImageUrl(storedUser));
+          setImageBroken(false);
         }
       }
     };
@@ -73,7 +76,8 @@ export default function EditProfile() {
   const handlePhoto = (e) => {
     const file = e.target.files[0];
     setPhoto(file);
-    setPreview(URL.createObjectURL(file));
+    setPreview(file ? URL.createObjectURL(file) : null);
+    setImageBroken(false);
   };
 
   const handleMobileChange = (e) => {
@@ -81,6 +85,53 @@ export default function EditProfile() {
     if (/^\d{0,10}$/.test(value)) {
       setForm({ ...form, mobile: value });
     }
+  };
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      alert("Location is not supported on this device.");
+      return;
+    }
+
+    setLocationLoading(true);
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+          );
+          const data = await response.json();
+          const address = data?.address || {};
+          const area =
+            address.suburb ||
+            address.neighbourhood ||
+            address.village ||
+            address.town ||
+            address.city ||
+            "";
+          const city = address.city || address.town || address.state_district || "";
+          const nextLocation = [area, city].filter(Boolean).join(", ");
+
+          if (nextLocation) {
+            setForm((current) => ({ ...current, location: nextLocation }));
+          } else {
+            alert("Unable to detect your location.");
+          }
+        } catch (error) {
+          console.error("Location lookup failed:", error);
+          alert("Unable to fetch location.");
+        } finally {
+          setLocationLoading(false);
+        }
+      },
+      (error) => {
+        console.error("Location permission denied:", error);
+        setLocationLoading(false);
+        alert("Location permission denied.");
+      },
+    );
   };
 
   const handleSave = async () => {
@@ -112,6 +163,8 @@ export default function EditProfile() {
       }
 
       localStorage.setItem("user", JSON.stringify(data));
+      setPreview(photo ? preview : getUserProfileImageUrl(data));
+      setImageBroken(false);
       alert(t("profile.updated"));
       navigate("/home");
     } catch (err) {
@@ -135,8 +188,13 @@ export default function EditProfile() {
 
       <div style={styles.card}>
         <div style={styles.avatarSection}>
-          {preview ? (
-            <img src={preview} style={styles.avatar} alt="profile" />
+          {resolvedPreview && !imageBroken ? (
+            <img
+              src={resolvedPreview}
+              style={styles.avatar}
+              alt="profile"
+              onError={() => setImageBroken(true)}
+            />
           ) : (
             <div style={styles.avatarPlaceholder}>FP</div>
           )}
@@ -180,12 +238,22 @@ export default function EditProfile() {
 
           <label style={styles.label}>
             {t("profile.location")}
-            <input
-              style={styles.input}
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
-              placeholder={t("profile.locationPlaceholder")}
-            />
+            <div style={styles.locationRow}>
+              <input
+                style={{ ...styles.input, ...styles.locationInput }}
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                placeholder={t("profile.locationPlaceholder")}
+              />
+              <button
+                type="button"
+                style={styles.locationBtn}
+                onClick={handleUseMyLocation}
+                disabled={locationLoading}
+              >
+                {locationLoading ? "Locating..." : "Use My Location"}
+              </button>
+            </div>
           </label>
         </div>
 
@@ -303,6 +371,25 @@ const styles = {
     background: "var(--input)",
     color: "var(--text)",
     fontSize: "14px",
+  },
+  locationRow: {
+    display: "grid",
+    gridTemplateColumns: "1fr auto",
+    gap: "10px",
+    alignItems: "center",
+  },
+  locationInput: {
+    margin: 0,
+  },
+  locationBtn: {
+    padding: "12px 14px",
+    borderRadius: "14px",
+    border: "1px solid var(--success-border)",
+    background: "var(--surface-soft)",
+    color: "var(--success-text)",
+    fontWeight: "700",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
   },
   saveBtn: {
     marginTop: "14px",

@@ -10,7 +10,8 @@ const userSchema = new mongoose.Schema(
 
     mobile: {
       type: String,
-      required: true,
+      required: false, // Google users won't have mobile
+      default: "",
     },
 
     email: {
@@ -23,22 +24,25 @@ const userSchema = new mongoose.Schema(
 
     location: {
       type: String,
-      required: true,
+      required: false, // Google users may not have location
+      default: "",
     },
 
     role: {
       type: String,
       enum: ["Farmer", "Vet"],
-      required: true,
+      required: false,
+      default: "Farmer",
     },
 
     password: {
       type: String,
-      required: true,
+      required: false, // Google users have no password
       minlength: 6,
+      default: null,
     },
 
-    // 🔐 ADD THESE FOR OTP
+    // 🔐 OTP fields
     otp: {
       type: String,
     },
@@ -46,11 +50,23 @@ const userSchema = new mongoose.Schema(
     otpExpiry: {
       type: Date,
     },
-    profileImage:{
-      type:String,
-      default:null
-    }
 
+    profileImage: {
+      type: String,
+      default: null,
+    },
+
+    // ✅ NEW: Google auth fields
+    authProvider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
+    },
+
+    googleId: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,

@@ -3,7 +3,12 @@ import { useNavigate } from "react-router-dom";
 import "./login.css";
 import loginImg from "../images/login.png";
 import google from "../images/google.png";
-import { signInWithPopup, signInWithRedirect, getRedirectResult } from "firebase/auth";
+import {
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  GoogleAuthProvider,
+} from "firebase/auth";
 import { auth, provider } from "../firebase";
 import { useLanguage } from "../context/useLanguage";
 
@@ -18,23 +23,91 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false); // ✅ NEW
+  const [loading, setLoading] = useState(false);
+
+  const resolveGoogleProfile = async (result, credential) => {
+    const providerData = Array.isArray(result.user?.providerData)
+      ? result.user.providerData[0] || {}
+      : {};
+
+    const baseProfile = {
+      name: result.user.displayName || providerData.displayName || "",
+      email: result.user.email || providerData.email || "",
+      photoURL: result.user.photoURL || providerData.photoURL || "",
+    };
+
+    if (baseProfile.name) {
+      return baseProfile;
+    }
+
+    if (!credential?.accessToken) {
+      return baseProfile;
+    }
+
+    try {
+      const response = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: {
+          Authorization: `Bearer ${credential.accessToken}`,
+        },
+      });
+
+      const data = await response.json();
+
+      return {
+        name: data.name || baseProfile.name,
+        email: data.email || baseProfile.email,
+        photoURL: data.picture || baseProfile.photoURL,
+      };
+    } catch (error) {
+      console.error("Google userinfo fetch failed:", error);
+      return baseProfile;
+    }
+  };
+
+  const completeGoogleAuth = async (result) => {
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const googleIdToken = credential?.idToken;
+    const firebaseIdToken = await result.user.getIdToken();
+    const profile = await resolveGoogleProfile(result, credential);
+
+    if (!googleIdToken && !firebaseIdToken) {
+      throw new Error("Missing Google sign-in token");
+    }
+
+    const response = await fetch(`${API_BASE}/api/auth/google`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idToken: googleIdToken || firebaseIdToken,
+        googleIdToken,
+        firebaseIdToken,
+        profile,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Google login failed");
+    }
+
+    localStorage.setItem("user", JSON.stringify(data.user));
+    if (data.token) localStorage.setItem("token", data.token);
+    navigate("/home");
+  };
 
   /* ================= GOOGLE REDIRECT ================= */
   useEffect(() => {
-    getRedirectResult(auth).then((result) => {
-      if (result?.user) {
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            name: result.user.displayName,
-            email: result.user.email,
-          })
-        );
-
-        navigate("/home");
-      }
-    });
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result?.user) {
+          await completeGoogleAuth(result);
+        }
+      })
+      .catch((error) => {
+        console.error("Google Redirect Error:", error);
+        alert(error.message || "Google login failed");
+      });
   }, [navigate]);
 
   /* ================= LOGIN FUNCTION ================= */
@@ -46,28 +119,22 @@ export default function Login() {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    setLoading(true); // ✅ start loading
+    setLoading(true);
 
     try {
       const response = await fetch(`${API_BASE}/api/auth/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: cleanEmail,
-          password,
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password }),
       });
 
       const data = await response.json();
 
-      console.log("Response 👉", data); // DEBUG
+      console.log("Response 👉", data);
 
       if (response.ok) {
         localStorage.setItem("user", JSON.stringify(data.user));
 
-        // if token exists (future-ready)
         if (data.token) {
           localStorage.setItem("token", data.token);
         }
@@ -81,7 +148,7 @@ export default function Login() {
       console.error("Login Error 👉", error);
       alert("Server error. Please try again.");
     } finally {
-      setLoading(false); // ✅ stop loading
+      setLoading(false);
     }
   };
 
@@ -92,20 +159,11 @@ export default function Login() {
         await signInWithRedirect(auth, provider);
       } else {
         const result = await signInWithPopup(auth, provider);
-
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            name: result.user.displayName,
-            email: result.user.email,
-          })
-        );
-
-        navigate("/home");
+        await completeGoogleAuth(result);
       }
     } catch (error) {
-      console.error("Google Login Error 👉", error);
-      alert("Google login failed");
+      console.error("Google Login Error:", error);
+      alert(error.message || "Google login failed");
     }
   };
 
@@ -157,7 +215,6 @@ export default function Login() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-
               <span
                 className="toggle-eye"
                 onClick={() => setShowPassword(!showPassword)}
@@ -166,7 +223,6 @@ export default function Login() {
               </span>
             </div>
 
-            {/* ✅ BUTTON WITH LOADING */}
             <button className="signin-btn" onClick={handleLogin} disabled={loading}>
               {loading ? "Signing in..." : t("common.signIn")}
             </button>

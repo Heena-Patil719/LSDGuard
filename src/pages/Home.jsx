@@ -17,46 +17,165 @@ import { useNavigate } from "react-router-dom";
 import HamburgerDrawer from "./HamburgerDrawer";
 import { useLanguage } from "../context/useLanguage";
 import { useRef } from "react";
-import { getCowScans } from "../services/api";
+import { getCow, getCowScans } from "../services/api";
+import { apiBase, getCowImageUrl } from "../utils/image";
+import { useResolvedImage } from "../hooks/useResolvedImage";
 
 export default function Home({ setTheme }) {
   const reminderIntervalMs = 12 * 60 * 60 * 1000;
   const storedUser = localStorage.getItem("user");
   const parsedUser = storedUser ? JSON.parse(storedUser) : null;
-  const [userName] = useState(parsedUser?.name || "");
-  const [user] = useState(parsedUser);
+  const [user, setUser] = useState(parsedUser);
   const [cows, setCows] = useState([]);
   const [selectedCow, setSelectedCow] = useState(null);
   const [selectedCowScans, setSelectedCowScans] = useState([]);
+  const [cowImageBroken, setCowImageBroken] = useState(false);
   const [activeWeeklyDay, setActiveWeeklyDay] = useState(null);
   const [showCowSelector, setShowCowSelector] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showNotificationSheet, setShowNotificationSheet] = useState(false);
+  const [locationPrompted, setLocationPrompted] = useState(false);
   // Filter: "all" | "pending" | "upcoming"
   const [notifFilter, setNotifFilter] = useState("all");
   const { t, translateCowName } = useLanguage();
   const formatCowName = (name) => translateCowName(name);
+  const userName = user?.name || "";
+  const selectedCowImageUrl = useResolvedImage(getCowImageUrl(selectedCow));
 
   const navigate = useNavigate();
   const notifRef = useRef(null);
 
+  const resolveLocationLabel = async (latitude, longitude) => {
+    const geoResponse = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+    );
+    const geoData = await geoResponse.json();
+    const address = geoData?.address || {};
+    const area =
+      address.suburb ||
+      address.neighbourhood ||
+      address.village ||
+      address.town ||
+      address.city ||
+      "";
+    const city = address.city || address.town || address.state_district || "";
+    return [area, city].filter(Boolean).join(", ");
+  };
+
+  const saveUserLocation = async (nextLocation) => {
+    if (!user?._id || !nextLocation) return;
+
+    const formData = new FormData();
+    formData.append("name", user.name || "");
+    formData.append("mobile", user.mobile || "");
+    formData.append("email", user.email || "");
+    formData.append("location", nextLocation);
+    formData.append("role", user.role || "Farmer");
+
+    const response = await fetch(`${apiBase}/user/update/${user._id}`, {
+      method: "PUT",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error("Location update failed");
+    }
+
+    const updatedUser = await response.json();
+    setUser(updatedUser);
+    localStorage.setItem("user", JSON.stringify(updatedUser));
+  };
+
   useEffect(() => {
     if (parsedUser?._id) {
-      fetch(`http://localhost:5000/api/cow/user/${parsedUser._id}`)
+      fetch(`${apiBase}/user/${parsedUser._id}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) {
+            setUser(data);
+            localStorage.setItem("user", JSON.stringify(data));
+          }
+        })
+        .catch(() => {});
+
+      fetch(`${apiBase}/cow/user/${parsedUser._id}`)
         .then((res) => res.json())
         .then((data) => {
           const allCows = Array.isArray(data) ? data : [];
           setCows(allCows);
           setSelectedCow(null);
+          setCowImageBroken(false);
           setShowCowSelector(false);
         })
         .catch(() => {
           setCows([]);
           setSelectedCow(null);
+          setCowImageBroken(false);
           setShowCowSelector(false);
         });
     }
   }, [parsedUser?._id]);
+
+  useEffect(() => {
+    if (
+      !user?._id ||
+      user?.authProvider !== "google" ||
+      user?.location ||
+      locationPrompted
+    ) {
+      return;
+    }
+
+    setLocationPrompted(true);
+
+    if (!navigator.geolocation) {
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const { latitude, longitude } = position.coords;
+          const nextLocation = await resolveLocationLabel(latitude, longitude);
+
+          if (!nextLocation) {
+            return;
+          }
+
+          await saveUserLocation(nextLocation);
+        } catch (error) {
+          console.error("Location update failed:", error);
+        }
+      },
+      (error) => {
+        console.error("Location permission denied:", error);
+      },
+    );
+  }, [locationPrompted, user]);
+
+  useEffect(() => {
+    setCowImageBroken(false);
+  }, [selectedCow?._id]);
+
+  const handleSelectedCowChange = async (cowId) => {
+    if (!cowId) {
+      setSelectedCow(null);
+      return;
+    }
+
+    const fallbackCow = cows.find((item) => item._id === cowId) || null;
+    setSelectedCow(fallbackCow);
+
+    try {
+      const freshCow = await getCow(cowId);
+      setSelectedCow(freshCow);
+      setCows((current) =>
+        current.map((item) => (item._id === freshCow._id ? freshCow : item)),
+      );
+    } catch {
+      setSelectedCow(fallbackCow);
+    }
+  };
 
   useEffect(() => {
     if (!selectedCow?._id) {
@@ -349,7 +468,14 @@ export default function Home({ setTheme }) {
           </div>
 
           <div style={styles.actionRow}>
-            <button style={styles.primaryBtn} onClick={() => navigate("/add-cow")}>
+            <button
+              style={{
+                ...styles.primaryBtn,
+                ...((showCowSelector || selectedCow) ? styles.btnDisabled : {}),
+              }}
+              disabled={!!(showCowSelector || selectedCow)}
+              onClick={() => navigate("/add-cow")}
+            >
               <span style={styles.actionIconWrapPrimary}>
                 <Plus size={16} />
               </span>
@@ -362,7 +488,10 @@ export default function Home({ setTheme }) {
                 ...styles.inspectBtn,
                 ...(showCowSelector || selectedCow ? styles.secondaryBtnActive : {}),
               }}
-              onClick={() => setShowCowSelector((current) => !current)}
+              onClick={() => {
+                setShowCowSelector((current) => !current);
+                if (showCowSelector) setSelectedCow(null);
+              }}
             >
               <span style={styles.actionIconWrapInspect}>
                 <Eye size={16} />
@@ -371,7 +500,12 @@ export default function Home({ setTheme }) {
             </button>
 
             <button
-              style={{ ...styles.secondaryBtn, ...styles.viewBtn }}
+              style={{
+                ...styles.secondaryBtn,
+                ...styles.viewBtn,
+                ...((showCowSelector || selectedCow) ? styles.btnDisabled : {}),
+              }}
+              disabled={!!(showCowSelector || selectedCow)}
               onClick={() => navigate("/cows")}
             >
               <span style={styles.actionIconWrapView}>
@@ -386,10 +520,7 @@ export default function Home({ setTheme }) {
               <select
                 style={styles.dropdown}
                 value={selectedCow?._id || ""}
-                onChange={(e) => {
-                  const cow = cows.find((item) => item._id === e.target.value);
-                  setSelectedCow(cow || null);
-                }}
+                onChange={(e) => handleSelectedCowChange(e.target.value)}
               >
                 <option value="">{t("home.selectCow")}</option>
                 {cows.map((cow) => (
@@ -404,11 +535,18 @@ export default function Home({ setTheme }) {
           {selectedCow ? (
             <div style={styles.profileCard}>
               <div style={styles.profileTop}>
-                <img
-                  src={`http://localhost:5000/uploads/${selectedCow?.photo || "default.jpg"}`}
-                  alt="cow"
-                  style={styles.cowAvatar}
-                />
+                {selectedCowImageUrl && !cowImageBroken ? (
+                  <img
+                    src={selectedCowImageUrl}
+                    alt={formatCowName(selectedCow.cowName)}
+                    style={styles.cowAvatar}
+                    onError={() => setCowImageBroken(true)}
+                  />
+                ) : (
+                  <div style={styles.cowAvatarFallback}>
+                    {selectedCow.gender === "Female" ? "F" : "M"}
+                  </div>
+                )}
 
                 <div style={{ flex: 1 }}>
                   <div style={styles.cowNameRow}>
@@ -479,23 +617,41 @@ export default function Home({ setTheme }) {
                   </strong>
                 </div>
               </div>
+
+              {/* ─── Start New Scan button inside the cow profile card ─────── */}
+              <button
+                style={styles.scanBtn}
+                onClick={() => navigate(`/scan/${selectedCow._id}`)}
+              >
+                <ScanLine size={18} />
+                {t("home.startNewScan")}
+              </button>
             </div>
           ) : showCowSelector ? (
             <div style={styles.emptyState}>
-              <div style={styles.emptyIcon}>+</div>
+              <div style={styles.emptyIcon}>🐄</div>
               <div style={styles.emptyTitle}>{t("home.noCowSelected")}</div>
-              <div style={styles.emptyText}>{t("home.noCowSelectedText")}</div>
+              <div style={styles.emptyText}>
+                {t(
+                  "home.noCowSelectedText",
+                  "Pick a cow from the list above to monitor her health or to upload a scan.",
+                )}
+              </div>
             </div>
           ) : (
             <div style={styles.inspectHint}>
-              <span style={styles.inspectHintTitle}>{t("home.inspectCow", "Inspect Cow")}</span>
-              <span style={styles.inspectHintDot} />
-              <span style={styles.inspectHintText}>
-                {t(
-                  "home.inspectCowHint",
-                  "Tap Inspect Cow to open the list and view one cow's health details.",
-                )}
-              </span>
+              <span style={styles.inspectHintIcon}>👆</span>
+              <div style={styles.inspectHintContent}>
+                <span style={styles.inspectHintTitle}>
+                  {t("home.inspectCow", "Inspect Cow")}
+                </span>
+                <span style={styles.inspectHintText}>
+                  {t(
+                    "home.inspectCowHint",
+                    "Tap the Inspect Cow button to select a cow — view her health details or upload a scan for her.",
+                  )}
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -608,23 +764,6 @@ export default function Home({ setTheme }) {
 
         <div style={styles.quickActions}>
           <div style={styles.quickTitle}>{t("home.quickActions")}</div>
-
-          <button
-            style={{
-              ...styles.actionBtn,
-              opacity: selectedCow ? 1 : 0.55,
-              cursor: selectedCow ? "pointer" : "not-allowed",
-            }}
-            disabled={!selectedCow}
-            onClick={() => {
-              if (selectedCow) {
-                navigate(`/scan/${selectedCow._id}`);
-              }
-            }}
-          >
-            <ScanLine size={18} />
-            {t("home.startNewScan")}
-          </button>
 
           <button
             style={styles.actionBtn}
@@ -1502,6 +1641,22 @@ const styles = {
     boxShadow: "0 8px 20px rgba(47, 183, 101, 0.16)",
   },
 
+  cowAvatarFallback: {
+    width: "76px",
+    height: "76px",
+    borderRadius: "24px",
+    border: "3px solid #cbefcf",
+    boxShadow: "0 8px 20px rgba(47, 183, 101, 0.16)",
+    background: "linear-gradient(135deg, #edf8f0 0%, #dcefe2 100%)",
+    color: "#166534",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: "24px",
+    fontWeight: "800",
+    flexShrink: 0,
+  },
+
   cowNameRow: {
     display: "flex",
     alignItems: "center",
@@ -1603,6 +1758,24 @@ const styles = {
     borderBottom: "1px dashed var(--muted-border)",
   },
 
+  // ─── Scan button inside the cow profile card ─────────────────────────────────
+  scanBtn: {
+    width: "100%",
+    marginTop: "16px",
+    padding: "15px 14px",
+    borderRadius: "16px",
+    border: "1px solid rgba(47, 183, 101, 0.2)",
+    background: "linear-gradient(135deg, #1f8d4d 0%, #1d7a43 100%)",
+    color: "white",
+    fontWeight: "700",
+    fontSize: "15px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "8px",
+    boxShadow: "0 10px 22px rgba(29, 122, 67, 0.22)",
+  },
+
   emptyState: {
     marginTop: "16px",
     padding: "20px",
@@ -1641,16 +1814,31 @@ const styles = {
 
   inspectHint: {
     marginTop: "16px",
-    padding: "12px 2px 0",
+    padding: "14px",
+    borderRadius: "16px",
+    background: "linear-gradient(135deg, #edf8f0 0%, #dcefe2 100%)",
+    border: "1px dashed rgba(47, 183, 101, 0.3)",
     display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    flexWrap: "wrap",
+    alignItems: "flex-start",
+    gap: "12px",
+  },
+
+  inspectHintIcon: {
+    fontSize: "22px",
+    lineHeight: 1,
+    flexShrink: 0,
+    marginTop: "2px",
+  },
+
+  inspectHintContent: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "5px",
   },
 
   inspectHintTitle: {
     color: "#166534",
-    fontSize: "13px",
+    fontSize: "14px",
     fontWeight: "700",
   },
 
@@ -1662,7 +1850,7 @@ const styles = {
   },
 
   inspectHintText: {
-    color: "var(--text-secondary)",
+    color: "#2f6a3f",
     fontSize: "13px",
     lineHeight: 1.5,
   },
@@ -1784,6 +1972,12 @@ const styles = {
     lineHeight: 1,
     whiteSpace: "nowrap",
     minWidth: 0,
+  },
+
+  btnDisabled: {
+    opacity: 0.38,
+    cursor: "not-allowed",
+    pointerEvents: "none",
   },
 
   dropdownWrap: {
