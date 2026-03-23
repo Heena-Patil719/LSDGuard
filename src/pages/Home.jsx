@@ -759,7 +759,10 @@ export default function Home({ setTheme }) {
             </div>
           </div>
 
-          <button style={styles.alertBtn}>{t("home.outbreakBtn")}</button>
+<button
+  style={styles.alertBtn}
+  onClick={() => navigate("/outbreak-map")}
+>{t("home.outbreakBtn")}</button>
         </div>
 
         <div style={styles.quickActions}>

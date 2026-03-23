@@ -31,7 +31,7 @@ import AboutLSDGuard from "./pages/AboutLSDGuard";
 import PastHistory from "./pages/PastHistory";
 import { LanguageProvider } from "./context/LanguageProvider";
 import { useLanguage } from "./context/useLanguage";
-
+import OutbreakPage from "./pages/OutbreakPage";
 function Landing() {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -202,6 +202,7 @@ function AppRoutes({ setTheme }) {
       <Route path="/help/contact" element={<ContactSupport />} />
       <Route path="/help/about" element={<AboutLSDGuard />} />
       <Route path="/past-history" element={<PastHistory />} />
+      <Route path="/outbreak-map" element={<OutbreakPage />} />
     </Routes>
   );
 
