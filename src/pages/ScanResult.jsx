@@ -1,14 +1,13 @@
 import { useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import vets from "../data/vets";
-
+ 
 const severityPalette = {
   None: { accent: "#22c55e", label: "Low" },
   Mild: { accent: "#eab308", label: "Medium" },
   Moderate: { accent: "#f97316", label: "Moderate" },
   Severe: { accent: "#ef4444", label: "High" },
 };
-
+ 
 const buildDetectedSigns = (severity) => {
   if (severity === "Severe") {
     return [
@@ -33,7 +32,7 @@ const buildDetectedSigns = (severity) => {
     "Keep observing the cow over the next few days",
   ];
 };
-
+ 
 // Static, field-tested first-aid remedies (safe, non-drug)
 const buildRemedies = (severity, symptoms = {}) => {
   const level = (severity || "None").toString().toLowerCase();
@@ -66,35 +65,59 @@ const buildRemedies = (severity, symptoms = {}) => {
     flags.discharge || flags.fever || flags.eatingLess || flags.milkReduced;
   return anySkin ? [commonTopical] : [];
 };
-
+ 
 // Minimal vetted directory for quick reference (can be swapped for backend/API later)
-const vettedVets = [
+const vets = [
   {
     name: "Dr. Meera Kulkarni",
     clinic: "Green Pastures Veterinary Clinic",
     phone: "+91 98765 43210",
-    areas: ["Pune", "Maharashtra", "Hinjewadi"],
+    city: "Pune",
+    district: "Pune",
+    state: "Maharashtra",
+    serviceAreas: ["Hinjewadi", "Wakad", "Baner"],
+    rating: 4.8,
+    lat: 18.5912,
+    lng: 73.7389,
   },
   {
     name: "Dr. Arvind Rao",
     clinic: "Rao Large Animal Care",
     phone: "+91 98222 33445",
-    areas: ["Bengaluru", "Karnataka", "Yelahanka"],
+    city: "Bengaluru",
+    district: "Bengaluru Urban",
+    state: "Karnataka",
+    serviceAreas: ["Yelahanka", "Hebbal", "Devanahalli"],
+    rating: 4.7,
+    lat: 13.1007,
+    lng: 77.5963,
   },
   {
     name: "Dr. Sushma Reddy",
     clinic: "Lakeside Vet Hospital",
     phone: "+91 98450 11223",
-    areas: ["Hyderabad", "Telangana", "Secunderabad"],
+    city: "Hyderabad",
+    district: "Hyderabad",
+    state: "Telangana",
+    serviceAreas: ["Secunderabad", "Kompally", "Medchal"],
+    rating: 4.9,
+    lat: 17.4399,
+    lng: 78.4983,
   },
   {
     name: "Dr. Rohan Patel",
     clinic: "Rural Dairy Vet Services",
     phone: "+91 90990 55667",
-    areas: ["Ahmedabad", "Gujarat", "Sanand"],
+    city: "Ahmedabad",
+    district: "Ahmedabad",
+    state: "Gujarat",
+    serviceAreas: ["Sanand", "Bavla", "Changodar"],
+    rating: 4.6,
+    lat: 22.9936,
+    lng: 72.3812,
   },
 ];
-
+ 
 const haversineKm = (lat1, lon1, lat2, lon2) => {
   const toRad = (d) => (d * Math.PI) / 180;
   const R = 6371;
@@ -109,10 +132,10 @@ const haversineKm = (lat1, lon1, lat2, lon2) => {
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 };
-
+ 
 const getNearbyVets = (locationText = "", coords = null) => {
   const loc = (locationText || "").toLowerCase();
-
+ 
   // Distance-first if coords available
   if (coords?.lat && coords?.lng) {
     return vets
@@ -127,7 +150,7 @@ const getNearbyVets = (locationText = "", coords = null) => {
       .slice(0, 3)
       .map((v) => ({ ...v.vet, distanceKm: isFinite(v.dist) ? v.dist : null }));
   }
-
+ 
   // Text match fallback
   const scored = vets
     .map((vet) => {
@@ -149,33 +172,33 @@ const getNearbyVets = (locationText = "", coords = null) => {
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score || b.vet.rating - a.vet.rating)
     .map((s) => s.vet);
-
+ 
   if (scored.length > 0) return scored.slice(0, 3);
-
+ 
   // fallback: same state
   const stateWord = loc.split(" ").pop();
   const stateMatches = vets
     .filter((v) => v.state.toLowerCase().includes(stateWord || ""))
     .sort((a, b) => b.rating - a.rating);
   if (stateMatches.length > 0) return stateMatches.slice(0, 3);
-
+ 
   // final fallback: top-rated overall
   return vets.sort((a, b) => b.rating - a.rating).slice(0, 3);
 };
-
+ 
 const hexToRgb = (hex) => {
   const clean = hex.replace("#", "");
   const value = clean.length === 3
     ? clean.split("").map((char) => char + char).join("")
     : clean;
-
+ 
   return [
     parseInt(value.slice(0, 2), 16),
     parseInt(value.slice(2, 4), 16),
     parseInt(value.slice(4, 6), 16),
   ];
 };
-
+ 
 const loadImageAsDataUrl = (url) =>
   new Promise((resolve, reject) => {
     const image = new Image();
@@ -191,15 +214,15 @@ const loadImageAsDataUrl = (url) =>
     image.onerror = reject;
     image.src = url;
   });
-
+ 
 export default function ScanResult() {
   const navigate = useNavigate();
   const location = useLocation();
   const { cowId } = useParams();
   const reportRef = useRef(null);
-
+ 
   const state = location.state || {};
-
+ 
   const lsd_percent = state.lsd_percent;
   const severity = state.severity;
   const previewImage = state.preview;
@@ -223,29 +246,29 @@ export default function ScanResult() {
       ? state.remedies
       : buildRemedies(severity, state.earlySymptoms);
   const nearbyVets = getNearbyVets(farmerLocation || village, farmerCoords);
-
+ 
   const handleDownloadPDF = async () => {
     const element = reportRef.current;
     if (!element) return;
-
+ 
     const [jsPDFModule] = await Promise.all([
       import("jspdf"),
     ]);
-
+ 
     const { jsPDF } = jsPDFModule;
-
+ 
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "pt",
       format: "a4",
     });
-
+ 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
     const margin = 36;
     const contentWidth = pageWidth - margin * 2;
     let y = margin;
-
+ 
     const paintPageShell = () => {
       pdf.setFillColor(247, 252, 248);
       pdf.roundedRect(
@@ -258,7 +281,7 @@ export default function ScanResult() {
         "F",
       );
     };
-
+ 
     const ensureSpace = (neededHeight = 24) => {
       if (y + neededHeight > pageHeight - margin) {
         pdf.addPage();
@@ -266,27 +289,27 @@ export default function ScanResult() {
         paintPageShell();
       }
     };
-
+ 
     const drawTextBlock = (text, x, top, width, options = {}) => {
       const lines = pdf.splitTextToSize(text, width);
       pdf.text(lines, x, top, options);
       return lines.length * 14;
     };
-
+ 
     paintPageShell();
-
+ 
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(22);
     pdf.setTextColor(15, 23, 42);
     pdf.text("Animal Report", margin, y);
     y += 24;
-
+ 
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(11);
     pdf.setTextColor(71, 85, 105);
     pdf.text("LSDGuard diagnostic summary with signs, remedies, actions, and vet references.", margin, y);
     y += 20;
-
+ 
     const metaBoxWidth = (contentWidth - 12) / 2;
     pdf.setFillColor(243, 244, 246);
     pdf.roundedRect(margin, y, metaBoxWidth, 44, 10, 10, "F");
@@ -301,7 +324,7 @@ export default function ScanResult() {
     pdf.text(reportDate, margin + 12, y + 30);
     pdf.text(village, margin + metaBoxWidth + 24, y + 30);
     y += 60;
-
+ 
     if (previewImage) {
       try {
         const imageData = await loadImageAsDataUrl(previewImage);
@@ -312,7 +335,7 @@ export default function ScanResult() {
         // Ignore image export failure and continue with text sections.
       }
     }
-
+ 
     ensureSpace(108);
     pdf.setFillColor(248, 250, 252);
     pdf.roundedRect(margin, y, contentWidth, 92, 16, 16, "F");
@@ -326,7 +349,7 @@ export default function ScanResult() {
     pdf.setFontSize(11);
     pdf.text(`(${palette.label})`, pageWidth / 2, y + 74, { align: "center" });
     y += 112;
-
+ 
     ensureSpace(56);
     pdf.setDrawColor(226, 232, 240);
     pdf.line(margin, y, margin + contentWidth, y);
@@ -341,7 +364,7 @@ export default function ScanResult() {
     pdf.text(riskPercent >= 60 ? "Advanced" : riskPercent >= 30 ? "Early" : "Low", margin + contentWidth, y, { align: "right" });
     pdf.text(severity, margin + contentWidth, y + 24, { align: "right" });
     y += 42;
-
+ 
     ensureSpace(90);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(14);
@@ -358,7 +381,7 @@ export default function ScanResult() {
       y += Math.max(18, blockHeight);
     });
     y += 8;
-
+ 
     if (remedies && remedies.length > 0) {
       ensureSpace(100);
       pdf.setFillColor(240, 253, 244);
@@ -373,7 +396,7 @@ export default function ScanResult() {
       pdf.setTextColor(21, 128, 61);
       pdf.text("Temporary first-aid. Consult a veterinarian for treatment.", margin + 14, y + 33);
       y += 58;
-
+ 
       remedies.forEach((item, idx) => {
         const purposeLines = pdf.splitTextToSize(item.purpose, contentWidth - 40);
         const stepsLines = pdf.splitTextToSize(item.steps, contentWidth - 40);
@@ -387,7 +410,7 @@ export default function ScanResult() {
           stepsLines.length * 14 +
           evidenceLines.length * 14 +
           18;
-
+ 
         ensureSpace(blockHeight + 6);
         pdf.setFillColor(255, 255, 255);
         pdf.setDrawColor(220, 252, 231);
@@ -415,7 +438,7 @@ export default function ScanResult() {
       });
       y += 4;
     }
-
+ 
     ensureSpace(130);
     pdf.setFillColor(255, 247, 237);
     pdf.setDrawColor(251, 191, 36);
@@ -434,7 +457,7 @@ export default function ScanResult() {
     pdf.setTextColor(146, 64, 14);
     pdf.text("Immediate care can prevent spread and save this animal.", margin + 14, y + 110);
     y += 136;
-
+ 
     ensureSpace(80);
     pdf.setFillColor(224, 242, 254);
     pdf.setDrawColor(191, 219, 254);
@@ -448,13 +471,13 @@ export default function ScanResult() {
     pdf.setTextColor(29, 78, 216);
     pdf.text("Curated large-animal vets based on your location. Call to confirm availability.", margin + 14, y + 33);
     y += 54;
-
+ 
     nearbyVets.forEach((vet) => {
       const areaText = [vet.city, vet.district, vet.state].filter(Boolean).join(" • ");
       const clinicLines = pdf.splitTextToSize(vet.clinic, contentWidth - 28);
       const areaLines = pdf.splitTextToSize(areaText, contentWidth - 28);
       const cardHeight = 40 + clinicLines.length * 14 + areaLines.length * 14 + 16;
-
+ 
       ensureSpace(cardHeight + 8);
       pdf.setFillColor(255, 255, 255);
       pdf.setDrawColor(219, 234, 254);
@@ -472,10 +495,10 @@ export default function ScanResult() {
       pdf.text(vet.phone, margin + 14, y + 35 + clinicHeight + areaHeight + 8);
       y += cardHeight + 10;
     });
-
+ 
     pdf.save(`animal-report-${cowId || "scan"}.pdf`);
   };
-
+ 
   // If no ML data at all, show fallback
   if (lsd_percent === undefined || lsd_percent === null) {
     return (
@@ -495,18 +518,18 @@ export default function ScanResult() {
       </div>
     );
   }
-
+ 
   const palette = severityPalette[severity] || severityPalette.None;
   const riskPercent = Math.round(Number(lsd_percent) || 0);
   const detectedSigns = buildDetectedSigns(severity);
-
+ 
   return (
     <div style={styles.page}>
       {/* ── Everything inside this ref gets captured as PDF ── */}
       <div ref={reportRef}>
         <div style={styles.card}>
           <div style={styles.reportTitle}>Animal Report</div>
-
+ 
           <div style={styles.metaGrid}>
             <div style={styles.metaBox}>
               <span style={styles.metaLabel}>Date</span>
@@ -517,7 +540,7 @@ export default function ScanResult() {
               <strong style={styles.metaValue}>{village}</strong>
             </div>
           </div>
-
+ 
           {/* Cow image — only shown if blob URL exists, hides on error */}
           {previewImage && (
             <div style={styles.imagePanel}>
@@ -531,7 +554,7 @@ export default function ScanResult() {
               />
             </div>
           )}
-
+ 
           <div style={styles.riskPanel}>
             <div
               style={{
@@ -546,7 +569,7 @@ export default function ScanResult() {
               ({palette.label})
             </div>
           </div>
-
+ 
           <div style={styles.infoTable}>
             <div style={styles.infoRow}>
               <span style={styles.infoKey}>Stage</span>
@@ -559,7 +582,7 @@ export default function ScanResult() {
               <span style={styles.infoValue}>{severity}</span>
             </div>
           </div>
-
+ 
           <div style={styles.signSection}>
             <div style={styles.signTitle}>Detected Signs</div>
             {detectedSigns.map((sign) => (
@@ -569,7 +592,7 @@ export default function ScanResult() {
               </div>
             ))}
           </div>
-
+ 
           {remedies && remedies.length > 0 && (
             <div style={styles.remedyCard}>
               <div style={styles.remedyTitle}>Suggested Remedies (Home Care)</div>
@@ -594,7 +617,7 @@ export default function ScanResult() {
             </div>
           )}
         </div>
-
+ 
         <div style={styles.actionsCard}>
           <div style={styles.actionsTitle}>Immediate Actions</div>
           <div style={styles.actionPoint}>Call veterinarian within 12 hours</div>
@@ -611,7 +634,7 @@ export default function ScanResult() {
             Immediate care can prevent spread and save this animal.
           </div>
         </div>
-
+ 
         <div style={styles.vetCard}>
           <div style={styles.vetTitle}>Nearby Veterinary Experts</div>
           <div style={styles.vetNote}>
@@ -635,7 +658,7 @@ export default function ScanResult() {
         </div>
       </div>
       {/* ── PDF capture ends here ── */}
-
+ 
       <div style={styles.footerRow}>
         <button style={styles.secondaryButton} onClick={handleDownloadPDF}>
           Download PDF
@@ -650,7 +673,7 @@ export default function ScanResult() {
     </div>
   );
 }
-
+ 
 const styles = {
   page: {
     minHeight: "100vh",

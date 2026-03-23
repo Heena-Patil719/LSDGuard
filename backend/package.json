@@ -18,7 +18,7 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.1.6",
     "multer": "^2.0.2",
-    "pdfkit": "^0.15.0",
+    "pdfkit": "^0.15.2",
     "python-shell": "^5.0.0"
   }
 }

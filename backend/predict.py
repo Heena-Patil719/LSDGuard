@@ -68,7 +68,7 @@ classifier_transform = transforms.Compose([
     transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
 ])
 
-vit_embedder = models.vit_b_16(weights="IMAGENET1K_V1")
+vit_embedder = models.vit_b_16(weights=None)
 vit_embedder.heads = nn.Identity()
 vit_embedder.eval()
 
