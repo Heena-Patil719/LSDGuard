@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet"); // ✅ NEW
 require("dotenv").config();
 const path = require("path");
 
@@ -15,6 +16,12 @@ const app = express();
 connectDB();
 
 /* MIDDLEWARE */
+app.use(
+  helmet({
+    crossOriginResourcePolicy: false,
+  })
+); // ✅ allow frontend on a different origin/port to load uploaded images
+
 app.use(cors({
   origin: "*",
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -23,7 +30,15 @@ app.use(cors({
 app.use(express.json());
 
 /* STATIC FOLDER FOR IMAGES */
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+app.use(
+  "/uploads",
+  express.static(path.join(__dirname, "uploads"), {
+    setHeaders: (res) => {
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      res.setHeader("Access-Control-Allow-Origin", "*");
+    },
+  })
+);
 
 /* ROUTES */
 app.use("/api/auth", authRoutes);

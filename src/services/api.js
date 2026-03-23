@@ -1,10 +1,10 @@
+import { apiBase, fileBase } from "../utils/image";
+
 const ML_API_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API) ||
-  "http://localhost:8000";
+  `${fileBase.replace(/:5000$/, ":8000")}`;
 
-const API_BASE =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
-  "http://localhost:5000/api";
+const API_BASE = apiBase;
 
 export async function predictLSD(image1, image2, image3) {
   const formData = new FormData();

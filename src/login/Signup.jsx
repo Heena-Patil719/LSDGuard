@@ -2,11 +2,20 @@ import React, { useState, useEffect } from "react";
 import "./login.css";
 import signupImg from "../images/signup.png";
 import google from "../images/google.png";
-import { signInWithPopup, signInWithRedirect, getRedirectResult } from "firebase/auth";
+import {
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  GoogleAuthProvider,
+} from "firebase/auth";
 import { auth, provider } from "../firebase";
 import emailjs from "@emailjs/browser";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+
+const API_BASE =
+  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
+  "http://localhost:5000";
 
 export default function Signup() {
   const { t } = useLanguage();
@@ -33,6 +42,77 @@ export default function Signup() {
 
   const navigate = useNavigate();
 
+  const resolveGoogleProfile = async (result, credential) => {
+    const providerData = Array.isArray(result.user?.providerData)
+      ? result.user.providerData[0] || {}
+      : {};
+
+    const baseProfile = {
+      name: result.user.displayName || providerData.displayName || "",
+      email: result.user.email || providerData.email || "",
+      photoURL: result.user.photoURL || providerData.photoURL || "",
+    };
+
+    if (baseProfile.name) {
+      return baseProfile;
+    }
+
+    if (!credential?.accessToken) {
+      return baseProfile;
+    }
+
+    try {
+      const response = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: {
+          Authorization: `Bearer ${credential.accessToken}`,
+        },
+      });
+
+      const data = await response.json();
+
+      return {
+        name: data.name || baseProfile.name,
+        email: data.email || baseProfile.email,
+        photoURL: data.picture || baseProfile.photoURL,
+      };
+    } catch (error) {
+      console.error("Google userinfo fetch failed:", error);
+      return baseProfile;
+    }
+  };
+
+  const completeGoogleAuth = async (result) => {
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const googleIdToken = credential?.idToken;
+    const firebaseIdToken = await result.user.getIdToken();
+    const profile = await resolveGoogleProfile(result, credential);
+
+    if (!googleIdToken && !firebaseIdToken) {
+      throw new Error("Missing Google sign-in token");
+    }
+
+    const response = await fetch(`${API_BASE}/api/auth/google`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        idToken: googleIdToken || firebaseIdToken,
+        googleIdToken,
+        firebaseIdToken,
+        profile,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Google signup failed");
+    }
+
+    localStorage.setItem("user", JSON.stringify(data.user));
+    if (data.token) localStorage.setItem("token", data.token);
+    navigate("/home");
+  };
+
   const isValidPassword = (currentPassword) =>
     /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(currentPassword);
 
@@ -42,45 +122,46 @@ export default function Signup() {
     });
   }, []);
 
+  /* ================= GOOGLE REDIRECT ================= */
   useEffect(() => {
-    getRedirectResult(auth).then((result) => {
-      if (result?.user) {
-        setForm((prev) => ({
-          ...prev,
-          name: result.user.displayName || "",
-          email: result.user.email || "",
-        }));
-      }
-    });
-  }, []);
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result?.user) {
+          await completeGoogleAuth(result);
+        }
+      })
+      .catch((error) => {
+        console.error("Google Redirect Error:", error);
+        alert(error.message || "Google signup failed");
+      });
+  }, [navigate]);
 
+  /* ================= OTP TIMER ================= */
   useEffect(() => {
     let interval;
-
     if (otpSent && otpTimer > 0) {
       interval = setInterval(() => {
         setOtpTimer((prev) => prev - 1);
       }, 1000);
     }
-
     if (otpTimer === 0) {
       setShowResend(true);
     }
-
     return () => clearInterval(interval);
   }, [otpSent, otpTimer]);
 
+  /* ================= GOOGLE SIGNUP ================= */
   const googleSignup = async () => {
-    if (window.innerWidth < 768) {
-      await signInWithRedirect(auth, provider);
-    } else {
-      const result = await signInWithPopup(auth, provider);
-      setForm((prev) => ({
-        ...prev,
-        name: result.user.displayName,
-        email: result.user.email,
-      }));
-      setOtpVerified(true);
+    try {
+      if (window.innerWidth < 768) {
+        await signInWithRedirect(auth, provider);
+      } else {
+        const result = await signInWithPopup(auth, provider);
+        await completeGoogleAuth(result);
+      }
+    } catch (error) {
+      console.error("Google Signup Error:", error);
+      alert(error.message || "Google signup failed");
     }
   };
 
@@ -124,17 +205,11 @@ export default function Signup() {
   };
 
   const handleNameChange = (e) => {
-    setForm({
-      ...form,
-      name: e.target.value.replace(/[^A-Za-z\s]/g, ""),
-    });
+    setForm({ ...form, name: e.target.value.replace(/[^A-Za-z\s]/g, "") });
   };
 
   const handleMobileChange = (e) => {
-    setForm({
-      ...form,
-      mobile: e.target.value.replace(/\D/g, "").slice(0, 10),
-    });
+    setForm({ ...form, mobile: e.target.value.replace(/\D/g, "").slice(0, 10) });
   };
 
   const handleEmailChange = (e) => {
@@ -160,11 +235,7 @@ export default function Signup() {
     emailjs.send(
       "service_mj99z0u",
       "template_zui8h1l",
-      {
-        to_email: form.email,
-        to_name: form.name || "User",
-        otp: newOtp,
-      },
+      { to_email: form.email, to_name: form.name || "User", otp: newOtp },
       "DQtGufAKcu7qTOoOA",
     );
   };
@@ -344,7 +415,6 @@ export default function Signup() {
                       setPasswordTouched(true);
                     }}
                   />
-
                   <span className="toggle-eye" onClick={() => setShowPassword(!showPassword)}>
                     {showPassword ? t("auth.hide") : t("auth.show")}
                   </span>
@@ -352,14 +422,10 @@ export default function Signup() {
 
                 {passwordTouched && !isValidPassword(password) && (
                   <div className="auth-error-box">
-                    • {t("auth.passwordRule1")}
-                    <br />
-                    • {t("auth.passwordRule2")}
-                    <br />
-                    • {t("auth.passwordRule3")}
-                    <br />
-                    • {t("auth.passwordRule4")}
-                    <br />
+                    • {t("auth.passwordRule1")}<br />
+                    • {t("auth.passwordRule2")}<br />
+                    • {t("auth.passwordRule3")}<br />
+                    • {t("auth.passwordRule4")}<br />
                     • {t("auth.passwordRule5")}
                   </div>
                 )}
@@ -375,11 +441,7 @@ export default function Signup() {
                       setConfirmTouched(true);
                     }}
                   />
-
-                  <span
-                    className="toggle-eye"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  >
+                  <span className="toggle-eye" onClick={() => setShowConfirmPassword(!showConfirmPassword)}>
                     {showConfirmPassword ? t("auth.hide") : t("auth.show")}
                   </span>
                 </div>

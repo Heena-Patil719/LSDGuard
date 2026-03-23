@@ -1,13 +1,22 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { getUserProfileImageUrl } from "../utils/image";
+import { useResolvedImage } from "../hooks/useResolvedImage";
 
 export default function HamburgerDrawer({ open, onClose, userName, user, setTheme }) {
   const navigate = useNavigate();
   const [showThemeModal, setShowThemeModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [imageBroken, setImageBroken] = useState(false);
   const { language, setLanguage, availableLanguages, t } = useLanguage();
   const currentLanguageName = t(`language.names.${language}`, language.toUpperCase());
+  const profileImageUrl = getUserProfileImageUrl(user);
+  const resolvedProfileImageUrl = useResolvedImage(profileImageUrl);
+
+  useEffect(() => {
+    setImageBroken(false);
+  }, [resolvedProfileImageUrl]);
 
   const changeTheme = (mode) => {
     document.body.setAttribute("data-theme", mode);
@@ -36,11 +45,12 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
       <div style={styles.drawer} onClick={(e) => e.stopPropagation()}>
         <div style={styles.profileSection} onClick={() => navigate("/edit-profile")}>
           <div style={styles.avatar}>
-            {user?.profileImage ? (
+            {resolvedProfileImageUrl && !imageBroken ? (
               <img
-                src={`http://localhost:5000/uploads/${user.profileImage}`}
+                src={resolvedProfileImageUrl}
                 alt="profile"
                 style={styles.avatarImg}
+                onError={() => setImageBroken(true)}
               />
             ) : (
               "FP"
