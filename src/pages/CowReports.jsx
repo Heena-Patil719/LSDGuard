@@ -247,69 +247,66 @@ export default function CowReports() {
                 )}
               </div>
 
-              {scan.reportFile ? (
-                <div style={styles.pdfRow}>
-                  <div style={styles.pdfName}>{fileName}</div>
-                  <div style={styles.rowActions}>
-                    <button
-                      type="button"
-                      style={styles.pdfBtn}
-                      onClick={() => handleOpenAppReport(scan)}
-                      disabled={openingScanId === scan._id}
-                    >
-                      {openingScanId === scan._id
-                        ? t("common.loading", "Loading...")
-                        : t("cowDetails.viewReport")}
-                    </button>
-                    <button
-                      type="button"
-                      style={styles.deleteBtn}
-                      onClick={() => handleDeleteAppReport(scan._id)}
-                    >
-                      {t("common.delete", "Delete")}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <div style={styles.muted}>{t("cowDetails.noPdfFound", "PDF not available yet")}</div>
-                  <div style={styles.thumbRow}>
-                    {["side", "neck", "back", "legs", "under"].map((part) => {
-                      const filename = scan[part];
-                      if (!filename) return null;
-                      return (
-                        <div key={part} style={styles.thumb}>
-                          <img
-                            src={`${fileBase}/uploads/${encodeURIComponent(filename)}`}
-                            alt={part}
-                            style={styles.thumbImg}
-                          />
-                          <div style={styles.thumbLabel}>{part}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div style={styles.thumbActions}>
-                    <button
-                      type="button"
-                      style={styles.pdfBtn}
-                      onClick={() => handleOpenAppReport(scan)}
-                      disabled={openingScanId === scan._id}
-                    >
-                      {openingScanId === scan._id
-                        ? t("common.loading", "Loading...")
-                        : t("cowDetails.viewReport")}
-                    </button>
-                    <button
-                      type="button"
-                      style={styles.deleteBtn}
-                      onClick={() => handleDeleteAppReport(scan._id)}
-                    >
-                      {t("common.delete", "Delete")}
-                    </button>
-                  </div>
-                </div>
-              )}
+              <div key={scan._id} style={styles.scanCard}>
+  {/* 📅 HEADER */}
+  <div style={styles.scanHeader}>
+    <div style={styles.badge}>{prettyDate}</div>
+    <div style={styles.severity}>{scan.severity || "Unknown"}</div>
+    <div style={styles.percent}>
+      LSD {Number(scan.lsd_percent || 0).toFixed(1)}%
+    </div>
+  </div>
+
+  {/* 📊 EXTRA INFO */}
+  {scan.avg_score !== undefined && (
+    <div style={styles.avg}>
+      Avg Score: {Number(scan.avg_score).toFixed(2)}
+    </div>
+  )}
+
+  {/* 🖼️ IMAGES ALWAYS VISIBLE */}
+  <div style={styles.imageGrid}>
+    {["side", "neck", "back", "legs", "under"].map((part) => {
+      const filename = scan[part];
+      if (!filename) return null;
+
+      return (
+        <div key={part} style={styles.imageBox}>
+          <img
+            src={`${fileBase}/uploads/${encodeURIComponent(filename)}`}
+            alt={part}
+            style={styles.image}
+            onClick={() =>
+              window.open(
+                `${fileBase}/uploads/${encodeURIComponent(filename)}`,
+                "_blank"
+              )
+            }
+          />
+          <div style={styles.imageLabel}>{part}</div>
+        </div>
+      );
+    })}
+  </div>
+
+  {/* 📄 ACTIONS */}
+  <div style={styles.actionsRow}>
+    <button
+      style={styles.pdfBtn}
+      onClick={() => handleOpenAppReport(scan)}
+      disabled={openingScanId === scan._id}
+    >
+      {openingScanId === scan._id ? "Loading..." : "View Report"}
+    </button>
+
+    <button
+      style={styles.deleteBtn}
+      onClick={() => handleDeleteAppReport(scan._id)}
+    >
+      Delete
+    </button>
+  </div>
+</div>
             </div>
           );
         })}
@@ -386,6 +383,57 @@ const styles = {
     fontWeight: "700",
     cursor: "pointer",
   },
+  scanCard: {
+  borderRadius: "18px",
+  padding: "14px",
+  marginBottom: "14px",
+  background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)",
+  border: "1px solid #a7f3d0",
+  boxShadow: "0 10px 24px rgba(16,185,129,0.08)",
+},
+
+scanHeader: {
+  display: "flex",
+  gap: "8px",
+  flexWrap: "wrap",
+  marginBottom: "8px",
+},
+
+imageGrid: {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))",
+  gap: "10px",
+  marginTop: "10px",
+},
+
+imageBox: {
+  borderRadius: "12px",
+  overflow: "hidden",
+  background: "white",
+  border: "1px solid #d1fae5",
+  cursor: "pointer",
+  transition: "transform 0.2s",
+},
+
+image: {
+  width: "100%",
+  height: "90px",
+  objectFit: "cover",
+},
+
+imageLabel: {
+  fontSize: "11px",
+  fontWeight: "700",
+  textAlign: "center",
+  padding: "4px",
+  textTransform: "capitalize",
+},
+
+actionsRow: {
+  display: "flex",
+  justifyContent: "space-between",
+  marginTop: "12px",
+},
   thumbRow: { display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "10px" },
   thumbActions: { display: "flex", justifyContent: "flex-end", marginTop: "10px" },
   thumb: { width: "110px", background: "var(--card)", borderRadius: "12px", overflow: "hidden", border: "1px solid var(--app-border)" },
