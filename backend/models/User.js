@@ -28,6 +28,9 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    lat: { type: Number, default: null },
+lng: { type: Number, default: null },
+
     role: {
       type: String,
       enum: ["Farmer", "Vet"],
