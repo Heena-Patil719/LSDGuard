@@ -730,13 +730,14 @@ export default function Home({ setTheme }) {
                         <strong>{item.day}</strong> {item.value}%
                       </div>
                     ) : null}
-                    <div style={styles.barScorePill}>{item.value}%</div>
+<div style={styles.barScorePill}>{item.value}%</div>
                     <div style={styles.barTrack}>
                       <div
                         style={{
                           ...styles.barFill,
                           ...getBarFillStyle(item.value),
-                          height: `${item.value}%`,
+                          height: item.value ? `${item.value}%` : "0%",
+opacity: item.value ? 1 : 0.2,
                         }}
                       />
                     </div>
@@ -976,13 +977,11 @@ function buildWeeklyActivity(cow, scans) {
 
   return days.map((date) => {
     const dayScans = sortedScans.filter((scan) => isSameDay(scan?.createdAt, date));
+    const hasScan = dayScans.length > 0;
     const recentScan = [...sortedScans]
       .reverse()
       .find((scan) => new Date(scan.createdAt) <= endOfDay(date));
-
-    const primaryScan =
-      dayScans.at(-1) ||
-      (recentScan && isWithinLastDays(recentScan.createdAt, 10, date) ? recentScan : null);
+const primaryScan = dayScans.at(-1) || null;
 
     const milkScore = getMilkScore(cow, primaryScan);
     const healthScore = getHealthScanScore(primaryScan);
@@ -990,13 +989,22 @@ function buildWeeklyActivity(cow, scans) {
     const feedingScore = getFeedingScore(primaryScan);
     const activityScore = getActivityScore(primaryScan, dayScans.length);
 
-    const value = Math.round(
-      milkScore * 0.3 +
-      healthScore * 0.3 +
-      vaccinationScore * 0.15 +
-      feedingScore * 0.15 +
-      activityScore * 0.1,
-    );
+   let value;
+
+if (!hasScan) {
+  // 👉 NO SCAN → fallback score OR empty
+  value = null; // 👈 for empty graph
+  // OR use fallback:
+  // value = getFallbackScore(cow);
+} else {
+  value = Math.round(
+    milkScore * 0.3 +
+    healthScore * 0.3 +
+    vaccinationScore * 0.15 +
+    feedingScore * 0.15 +
+    activityScore * 0.1
+  );
+}
 
     return {
       day: date.toLocaleDateString("en-US", { weekday: "short" }),
@@ -1031,7 +1039,33 @@ function getLast7Days() {
     return date;
   });
 }
+function getFallbackScore(cow) {
+  const milk = Number(cow?.milkProduction || 0);
+  const age = Number(cow?.ageYears || 0);
+  const done = Number(cow?.vaccinationsDone || 0);
+  const pending = Number(cow?.vaccinationsPending || 0);
 
+  let score = 60;
+
+  // milk factor
+  if (milk > 10) score += 10;
+  else if (milk > 5) score += 5;
+
+  // age factor (younger = better)
+  if (age <= 5) score += 8;
+  else if (age <= 10) score += 4;
+
+  // vaccination
+  const total = done + pending;
+  if (total > 0) {
+    score += Math.round((done / total) * 15);
+  }
+
+  // penalty for missed
+  if (pending > 0) score -= 8;
+
+  return clamp(score, 40, 90);
+}
 function getMilkScore(cow, scan) {
   const baseline = Number(cow?.milkProduction || 0);
   if (baseline <= 0) return 82;
