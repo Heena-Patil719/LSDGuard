@@ -4,21 +4,56 @@ import { useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
+
 const getColor = (percent) => {
   if (percent < 1) return { hex: "#22c55e", label: "Safe", bg: "#dcfce7", text: "#166534" };
   if (percent < 50) return { hex: "#eab308", label: "Moderate Risk", bg: "#fef9c3", text: "#854d0e" };
   return { hex: "#ef4444", label: "High Risk", bg: "#fee2e2", text: "#991b1b" };
 };
 
-const createDotIcon = (hex) =>
-  new L.DivIcon({
-    className: "",
-    html: `<div style="width:16px;height:16px;background:${hex};border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.35)"></div>`,
-    iconSize: [16, 16],
-    iconAnchor: [8, 8],
-    popupAnchor: [0, -12],
-  });
+const createDotIcon = (hex, risk) => {
 
+  // ✅ STEP 2 GOES HERE
+  const speed = risk > 50 ? "1.2s" : risk > 1 ? "2s" : "3s";
+
+  return new L.DivIcon({
+    className: "",
+    html: `
+      <div style="position: relative; width: 18px; height: 18px;">
+        
+        <span style="
+          position:absolute;
+          width:18px;
+          height:18px;
+          background:${hex};
+          border-radius:50%;
+          opacity:0.6;
+          animation: pulse ${speed} infinite;
+        "></span>
+
+        <div style="
+          position:absolute;
+          width:12px;
+          height:12px;
+          background:${hex};
+          border:2px solid white;
+          border-radius:50%;
+          top:3px;
+          left:3px;
+        "></div>
+        <style>
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 0.6; }
+    70% { transform: scale(2.5); opacity: 0; }
+    100% { transform: scale(1); opacity: 0; }
+  }
+</style>
+      </div>
+    `,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+};
 const myIcon = new L.DivIcon({
   className: "",
   html: `<div style="width:18px;height:18px;background:#3b82f6;border:3px solid white;border-radius:50%;box-shadow:0 0 0 4px rgba(59,130,246,0.25)"></div>`,
@@ -52,6 +87,7 @@ const getFarmerRiskPercent = (farmer) => {
 };
 
 export default function OutbreakPage() {
+  const [mapStyle, setMapStyle] = useState("normal");
   const [farmers, setFarmers] = useState([]);
   const [myLocation, setMyLocation] = useState(null);
   const [nearbyList, setNearbyList] = useState([]);
@@ -138,6 +174,50 @@ export default function OutbreakPage() {
         <button style={S.backBtn} onClick={() => navigate(-1)}>
           Back
         </button>
+        <div style={{
+  position: "absolute",
+  top: 80, // 👈 BELOW back button
+  left: 15,
+  zIndex: 1000,
+  display: "flex",
+  gap: 6,
+}}>
+  {["normal", "dark", "satellite"].map((type) => (
+    <button
+      key={type}
+      onClick={() => setMapStyle(type)}
+      style={{
+        padding: "6px 10px",
+        borderRadius: 12,
+        border: "none",
+        fontSize: 11,
+        fontWeight: 600,
+        cursor: "pointer",
+        background: mapStyle === type ? "#166534" : "rgba(255,255,255,0.9)",
+        color: mapStyle === type ? "white" : "#374151",
+        boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
+      }}
+    >
+      {type}
+    </button>
+  ))}
+</div>
+
+        <div style={{
+  position: "absolute",
+  top: 10,
+  left: "50%",
+  transform: "translateX(-50%)",
+  zIndex: 1000,
+  background: "rgba(22,163,74,0.9)",
+  color: "white",
+  padding: "6px 14px",
+  borderRadius: 20,
+  fontSize: 12,
+  fontWeight: 700,
+}}>
+  Outbreak Monitoring
+</div>
 
         {locationSrc === "denied" && (
           <div style={S.floatBanner("#fef9c3", "#854d0e")}>Using approximate location</div>
@@ -147,7 +227,15 @@ export default function OutbreakPage() {
         )}
 
         <MapContainer center={[myLocation.lat, myLocation.lng]} zoom={13} style={S.map}>
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <TileLayer
+  url={
+    mapStyle === "dark"
+      ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      : mapStyle === "satellite"
+      ? "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png"
+      : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+  }
+/>
           <Circle
             center={[myLocation.lat, myLocation.lng]}
             radius={5000}
@@ -181,7 +269,7 @@ export default function OutbreakPage() {
             const dist = getDistance(myLocation.lat, myLocation.lng, f.lat, f.lng).toFixed(1);
 
             return (
-              <Marker key={f._id} position={[f.lat, f.lng]} icon={createDotIcon(hex)}>
+              <Marker key={f._id} position={[f.lat, f.lng]} icon={createDotIcon(hex, percent)}>
                 <Popup>
                   <div style={{ fontFamily: "sans-serif", minWidth: 190 }}>
                     <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 4 }}>{f.name}</div>
@@ -273,7 +361,14 @@ export default function OutbreakPage() {
           })}
         </MapContainer>
       </div>
-
+<div style={{
+  width: 40,
+  height: 4,
+  background: "#d1d5db",
+  borderRadius: 10,
+  alignSelf: "center",
+  marginBottom: 6,
+}} />
       <div style={S.bottomPanel}>
         <div style={S.statRow}>
           <div style={S.statCard}>
@@ -293,12 +388,46 @@ export default function OutbreakPage() {
             <div style={S.statLbl}>Within 5km</div>
           </div>
         </div>
+<div style={{
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  marginBottom: 6,
+}}>
 
+  <div style={{ fontSize: 12, fontWeight: 600, color: "#6b7280" }}>
+    Map Style
+  </div>
+
+  <div style={{
+    display: "flex",
+    gap: 6,
+  }}>
+    {["normal", "dark", "satellite"].map((type) => (
+      <button
+        key={type}
+        onClick={() => setMapStyle(type)}
+        style={{
+          padding: "5px 10px",
+          borderRadius: 20,
+          border: "none",
+          fontSize: 11,
+          fontWeight: 600,
+          cursor: "pointer",
+          background: mapStyle === type ? "#166534" : "#f1f5f9",
+          color: mapStyle === type ? "white" : "#374151",
+        }}
+      >
+        {type}
+      </button>
+    ))}
+  </div>
+</div>
         <div style={S.tabRow}>
           {[
             { key: "nearby", label: `Nearby (${nearbyList.length})` },
             { key: "overall", label: `Overall (${farmers.length})` },
-            { key: "legend", label: "Legend" },
+            { key: "legend", label: "Category" },
             { key: "tips", label: "Tips" },
           ].map((t) => (
             <button
@@ -537,26 +666,35 @@ const S = {
     height: "100vh",
     width: "100%",
     fontFamily: "sans-serif",
-    background: "#f9fafb",
+    background: "linear-gradient(180deg, #e8f5e9 0%, #f9fafb 100%)",
   },
   loading: { height: "100vh", display: "flex", alignItems: "center", justifyContent: "center" },
-  mapWrap: { position: "relative", flex: "1 1 0", minHeight: 0 },
+  mapWrap: {
+  position: "relative",
+  flex: "1 1 0",
+  minHeight: 0,
+  borderRadius: "20px",
+  overflow: "hidden",
+  margin: "10px",
+  boxShadow: "0 10px 30px rgba(0,0,0,0.08)",
+},
   map: { height: "100%", width: "100%" },
   backBtn: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    zIndex: 1000,
-    background: "#166534",
-    color: "white",
-    border: "none",
-    borderRadius: 10,
-    padding: "8px 14px",
-    fontWeight: 700,
-    cursor: "pointer",
-    fontSize: 13,
-    boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
-  },
+  position: "absolute",
+  top: 14,
+  left: 40,
+  zIndex: 1000,
+  background: "rgba(22,101,52,0.9)",
+  backdropFilter: "blur(10px)",
+  color: "white",
+  border: "none",
+  borderRadius: 12,
+  padding: "8px 16px",
+  fontWeight: 700,
+  cursor: "pointer",
+  fontSize: 13,
+  boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
+},
   floatBanner: (bg, color) => ({
     position: "absolute",
     top: 12,
@@ -572,45 +710,59 @@ const S = {
     boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
   }),
   bottomPanel: {
-    flexShrink: 0,
-    background: "white",
-    borderTop: "1px solid #e5e7eb",
-    padding: "12px 16px 16px",
-    display: "flex",
-    flexDirection: "column",
-    gap: 10,
-    maxHeight: "44vh",
-    overflow: "hidden",
-  },
+  flexShrink: 0,
+  background: "rgba(255,255,255,0.85)",
+  backdropFilter: "blur(20px)",
+  borderTopLeftRadius: 30,
+  borderTopRightRadius: 30,
+  padding: "18px",
+  display: "flex",
+  flexDirection: "column",
+  gap: 14,
+  maxHeight: "50vh",
+  boxShadow: "0 -8px 30px rgba(0,0,0,0.12)",
+},
   statRow: { display: "flex", gap: 8 },
-  statCard: { flex: 1, background: "#dcfce7", borderRadius: 10, padding: "8px 6px", textAlign: "center" },
+  statCard: {
+  flex: 1,
+  borderRadius: 16,
+  padding: "12px 8px",
+  textAlign: "center",
+  background: "rgba(255,255,255,0.9)",
+  backdropFilter: "blur(10px)",
+  boxShadow: "0 6px 16px rgba(0,0,0,0.08)",
+},
   statNum: { fontWeight: 800, fontSize: 20, color: "#166534" },
   statLbl: { fontSize: 10, color: "#6b7280", marginTop: 1 },
   tabRow: { display: "flex", gap: 5 },
   tab: {
-    flex: 1,
-    padding: "6px 2px",
-    fontSize: 11,
-    fontWeight: 600,
-    border: "1px solid #e5e7eb",
-    borderRadius: 8,
-    background: "white",
-    cursor: "pointer",
-    color: "#374151",
-    whiteSpace: "nowrap",
-  },
-  tabActive: { background: "#166534", color: "white", border: "1px solid #166534" },
+  flex: 1,
+  padding: "8px 6px",
+  fontSize: 12,
+  fontWeight: 600,
+  borderRadius: 20,
+  background: "#f1f5f9",
+  cursor: "pointer",
+  color: "#475569",
+  border: "none",
+},
+
+tabActive: {
+  background: "#166534",
+  color: "white",
+},
+  
   tabContent: { overflowY: "auto", flex: 1 },
   searchInput: {
-    width: "100%",
-    padding: "8px 12px",
-    borderRadius: 8,
-    border: "1px solid #e5e7eb",
-    fontSize: 13,
-    outline: "none",
-    boxSizing: "border-box",
-    background: "#f9fafb",
-  },
+  width: "100%",
+  padding: "10px 14px",
+  borderRadius: 12,
+  border: "none",
+  fontSize: 13,
+  outline: "none",
+  background: "#f1f5f9",
+  boxShadow: "inset 0 2px 4px rgba(0,0,0,0.05)",
+},
   emptyState: {
     display: "flex",
     flexDirection: "column",
@@ -620,7 +772,14 @@ const S = {
     textAlign: "center",
   },
   farmerScroll: { display: "flex", flexDirection: "column", gap: 8 },
-  farmerCard: { background: "#f9fafb", borderRadius: 10, border: "1px solid #e5e7eb", padding: "10px 12px" },
+  farmerCard: {
+  background: "rgba(255,255,255,0.95)",
+  borderRadius: 16,
+  padding: "12px",
+  boxShadow: "0 6px 18px rgba(0,0,0,0.08)",
+  border: "1px solid rgba(255,255,255,0.3)",
+},
+
   farmerTop: { display: "flex", justifyContent: "space-between", alignItems: "flex-start" },
   farmerName: { fontWeight: 700, fontSize: 13, color: "#111827" },
   dot: {

@@ -347,7 +347,6 @@ const styles = {
   avg: { padding: "6px 10px", borderRadius: "10px", background: "#f3f4f6", color: "var(--text)", fontWeight: "700", fontSize: "12px" },
   pdfRow: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" },
   rowActions: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" },
-  pdfName: { fontSize: "13px", fontWeight: "700", color: "var(--text)" },
   pdfBtn: { padding: "8px 12px", borderRadius: "10px", background: "linear-gradient(135deg, #219653 0%, #34b566 100%)", color: "white", border: "none", textDecoration: "none", fontWeight: "700", fontSize: "12px", cursor: "pointer" },
   docRow: { display: "grid", gridTemplateColumns: "1fr auto", gap: "12px", alignItems: "center", padding: "10px 12px", borderRadius: "12px", background: "#f0fdf4", border: "1px solid #d9f6e3", marginBottom: "8px" },
   docInfo: { minWidth: 0 },
