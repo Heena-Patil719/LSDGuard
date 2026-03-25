@@ -7,12 +7,13 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Node
+node_modules/
+dist/
+dist-ssr/
 *.local
 
-# Editor directories and files
+# Editor files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -24,7 +25,6 @@ dist-ssr
 *.h5
 *.sw?
 
-
 # ML Models
 *.pt
 *.pkl
@@ -34,4 +34,10 @@ model/
 uploads/
 data/
 
+# Backend specific
 backend/.torch/
+
+# Env & cache
+.env
+__pycache__/
+*.pyc
