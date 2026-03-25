@@ -1,0 +1,53 @@
+export const helpStyles = {
+  card: {
+    background: "var(--card)",
+    borderRadius: "24px",
+    padding: "18px",
+    border: "1px solid var(--app-border)",
+    boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)",
+  },
+  cardHeader: {
+    display: "flex",
+    gap: "12px",
+    alignItems: "flex-start",
+    marginBottom: "14px",
+  },
+  iconWrap: {
+    width: "40px",
+    height: "40px",
+    borderRadius: "14px",
+    background: "var(--success-soft)",
+    color: "var(--success-text)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  cardTitle: {
+    fontSize: "20px",
+    fontWeight: "700",
+    color: "var(--text)",
+  },
+  cardText: {
+    marginTop: "5px",
+    fontSize: "13px",
+    color: "var(--text-secondary)",
+    lineHeight: 1.6,
+  },
+  primaryBtn: {
+    border: "none",
+    borderRadius: "16px",
+    background: "linear-gradient(135deg, #219653 0%, #34b566 100%)",
+    color: "white",
+    fontWeight: "700",
+    padding: "14px 12px",
+  },
+  secondaryBtn: {
+    border: "1px solid var(--app-border)",
+    borderRadius: "16px",
+    background: "var(--card)",
+    color: "var(--text)",
+    fontWeight: "700",
+    padding: "14px 12px",
+  },
+};
