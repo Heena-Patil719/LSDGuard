@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { useLanguage } from "../context/useLanguage";
+import { apiBase } from "../utils/api";
 
 export default function AddCow() {
   const navigate = useNavigate();
@@ -155,7 +156,7 @@ export default function AddCow() {
     if (report) formData.append("healthReport", report);
 
     try {
-      const response = await fetch("http://localhost:5000/api/cow/add", {
+      const response = await fetch(`${apiBase}/cow/add`, {
         method: "POST",
         body: formData,
       });

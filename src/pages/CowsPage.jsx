@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { backendBase } from "../utils/api";
 
 export default function CowsPage() {
   const [cows, setCows] = useState([]);
@@ -8,9 +9,7 @@ export default function CowsPage() {
 
   const navigate = useNavigate();
   const { t, translateCowName } = useLanguage();
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const fileBase = backendBase;
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");

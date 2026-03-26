@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { backendBase } from "../utils/api";
 
-const fileBase =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-  "http://localhost:5000";
+const fileBase = backendBase;
 
 const getCowPhotoSrc = (photo) => {
   if (!photo) return "";

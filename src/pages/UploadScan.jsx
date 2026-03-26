@@ -190,6 +190,12 @@ export default function UploadScan() {
     setScanning(true);
     setScanError(null);
 
+    if (/localhost:8000/i.test(ML_API_URL) && typeof window !== "undefined" && window.location.hostname !== "localhost") {
+      setScanError("ML service is not configured for production yet. Set VITE_ML_API_URL to your deployed prediction service.");
+      setScanning(false);
+      return;
+    }
+
     // Collect all uploaded files in slot order (side first)
     const uploadedFiles = imageSlots
       .map((slot) => images[slot.key])
@@ -332,7 +338,11 @@ export default function UploadScan() {
       navigate(`/scan-result/${cowId}`, { state: resultState });
     } catch (err) {
       console.error(err);
-      setScanError(err.message || "Something went wrong. Please try again.");
+      if (err instanceof TypeError && /fetch/i.test(err.message || "")) {
+        setScanError("Prediction service could not be reached. Check VITE_ML_API_URL for the deployed ML service.");
+      } else {
+        setScanError(err.message || "Something went wrong. Please try again.");
+      }
       setScanning(false);
     }
   };
