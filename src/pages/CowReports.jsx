@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getCow, getCowScans } from "../services/api";
 import { useLanguage } from "../context/useLanguage";
+import { backendBase, apiBase } from "../utils/api";
 
 export default function CowReports() {
   const { id } = useParams();
@@ -17,9 +18,7 @@ export default function CowReports() {
   const [actionError, setActionError] = useState(null);
   const [openingScanId, setOpeningScanId] = useState(null);
 
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const fileBase = backendBase;
 
   useEffect(() => {
     loadReports();
@@ -51,12 +50,12 @@ export default function CowReports() {
     setActionError(null);
     try {
       let res = await fetch(
-        `http://localhost:5000/api/cow/${id}/report?filename=${encodeURIComponent(file)}`,
+        `${apiBase}/cow/${id}/report?filename=${encodeURIComponent(file)}`,
         { method: "DELETE" },
       );
 
       if (!res.ok) {
-        res = await fetch(`http://localhost:5000/api/cow/${id}/report/delete`, {
+        res = await fetch(`${apiBase}/cow/${id}/report/delete`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ filename: file }),
@@ -88,12 +87,12 @@ export default function CowReports() {
 
     setActionError(null);
     try {
-      let res = await fetch(`http://localhost:5000/api/scan/${scanId}`, {
+      let res = await fetch(`${apiBase}/scan/${scanId}`, {
         method: "DELETE",
       });
 
       if (!res.ok) {
-        res = await fetch(`http://localhost:5000/api/scan/${scanId}/delete`, {
+        res = await fetch(`${apiBase}/scan/${scanId}/delete`, {
           method: "POST",
         });
       }
@@ -116,7 +115,7 @@ export default function CowReports() {
 
     try {
       const res = await fetch(
-        `http://localhost:5000/api/scan/${scan._id}/report/regenerate`,
+        `${apiBase}/scan/${scan._id}/report/regenerate`,
         { method: "POST" },
       );
 

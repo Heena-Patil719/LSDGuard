@@ -4,6 +4,7 @@ import { getCow, getCowScans } from "../services/api";
 import ScanCard from "../components/ScanCard";
 import { useLanguage } from "../context/useLanguage";
 import { useRef } from "react";
+import { backendBase, apiBase } from "../utils/api";
 
 export default function CowDetails() {
   const { id } = useParams();
@@ -21,9 +22,7 @@ export default function CowDetails() {
   const reportInputRef = useRef(null);
   const { t, translateCowName } = useLanguage();
 
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const fileBase = backendBase;
 
   useEffect(() => {
     loadData();
@@ -68,7 +67,7 @@ export default function CowDetails() {
       form.append("healthReport", file);
       form.append("file", file);
       form.append("cowId", id);
-      const res = await fetch(`http://localhost:5000/api/cow/${id}/report`, {
+      const res = await fetch(`${apiBase}/cow/${id}/report`, {
         method: "POST",
         body: form,
       });
@@ -91,7 +90,7 @@ export default function CowDetails() {
     const confirmDelete = window.confirm(t("cowDetails.confirmDeleteScan"));
     if (!confirmDelete) return;
     try {
-      await fetch(`http://localhost:5000/api/scan/${scanId}`, { method: "DELETE" });
+      await fetch(`${apiBase}/scan/${scanId}`, { method: "DELETE" });
       setScans((prev) => prev.filter((scan) => scan._id !== scanId));
     } catch (err) {
       console.error("Delete failed:", err);

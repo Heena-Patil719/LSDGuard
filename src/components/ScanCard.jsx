@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useLanguage } from "../context/useLanguage";
+import { backendBase } from "../utils/api";
 
 export default function ScanCard({ scan, onDelete }) {
   const [selectedImage, setSelectedImage] = useState(null);
   const { t } = useLanguage();
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const fileBase = backendBase;
   const toUrl = (src) => {
     if (!src) return "";
     if (src.startsWith("http://") || src.startsWith("https://")) return src;

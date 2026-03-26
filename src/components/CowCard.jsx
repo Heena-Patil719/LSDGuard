@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { backendBase } from "../utils/api";
 
 export default function CowCard({ cow }) {
   const { t, translateCowName } = useLanguage();
@@ -15,7 +16,7 @@ export default function CowCard({ cow }) {
       }}
     >
       {cow.photo && (
-        <img src={`http://localhost:5000/uploads/${cow.photo}`} width="150" alt={displayName} />
+        <img src={`${backendBase}/uploads/${encodeURIComponent(cow.photo)}`} width="150" alt={displayName} />
       )}
 
       <h3>{displayName}</h3>
