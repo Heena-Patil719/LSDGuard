@@ -3,10 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
 import { backendBase } from "../utils/api";
 
-const ML_API_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API_URL) ||
-  "https://huggingface.co/spaces/cdmore/LSDGUARD";
-
+const ML_API_URL = "https://huggingface.co/spaces/cdmore/LSDGUARD";
 const APP_API_BASE = backendBase;
 
 const imageSlots = [
