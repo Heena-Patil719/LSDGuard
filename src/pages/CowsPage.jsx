@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
 import { backendBase } from "../utils/api";
+import { getCowImageUrl } from "../utils/image";
 
 export default function CowsPage() {
   const [cows, setCows] = useState([]);
@@ -100,6 +101,7 @@ export default function CowsPage() {
             filteredCows.map((cow) => {
               const displayName = translateCowName(cow.cowName);
               const fallbackInitial = (displayName || t("common.cowInitial")).charAt(0);
+              const imageUrl = getCowImageUrl(cow);
 
               return (
                 <div
@@ -108,9 +110,9 @@ export default function CowsPage() {
                   style={styles.card}
                 >
                   <div style={styles.avatarWrap}>
-                    {cow.photo ? (
+                    {imageUrl ? (
                       <img
-                        src={`${fileBase}/uploads/${encodeURIComponent(cow.photo)}`}
+                        src={imageUrl}
                         alt={displayName}
                         style={styles.avatar}
                       />
