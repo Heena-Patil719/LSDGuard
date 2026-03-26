@@ -20,6 +20,7 @@ export default function EditProfile() {
 
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [localPreview, setLocalPreview] = useState("");
   const [imageBroken, setImageBroken] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const resolvedPreview = useResolvedImage(preview);
@@ -49,6 +50,7 @@ export default function EditProfile() {
         localStorage.setItem("user", JSON.stringify(data));
 
         setPreview(getUserProfileImageUrl(data));
+        setLocalPreview("");
         setImageBroken(false);
       } catch (err) {
         console.error(err);
@@ -63,6 +65,7 @@ export default function EditProfile() {
           });
 
           setPreview(getUserProfileImageUrl(storedUser));
+          setLocalPreview("");
           setImageBroken(false);
         }
       }
@@ -74,7 +77,22 @@ export default function EditProfile() {
   const handlePhoto = (e) => {
     const file = e.target.files[0];
     setPhoto(file);
-    setPreview(file ? URL.createObjectURL(file) : null);
+
+    if (!file) {
+      setLocalPreview("");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setLocalPreview(typeof reader.result === "string" ? reader.result : "");
+    };
+    reader.onerror = () => {
+      console.error("Failed to preview selected profile image");
+      setLocalPreview("");
+    };
+    reader.readAsDataURL(file);
+
     setImageBroken(false);
   };
 
@@ -161,7 +179,8 @@ export default function EditProfile() {
       }
 
       localStorage.setItem("user", JSON.stringify(data));
-      setPreview(photo ? preview : getUserProfileImageUrl(data));
+      setPreview(getUserProfileImageUrl(data));
+      setLocalPreview("");
       setImageBroken(false);
       alert(t("profile.updated"));
       navigate("/home");
@@ -186,9 +205,9 @@ export default function EditProfile() {
 
       <div style={styles.card}>
         <div style={styles.avatarSection}>
-          {resolvedPreview && !imageBroken ? (
+          {((localPreview || resolvedPreview) && !imageBroken) ? (
             <img
-              src={resolvedPreview}
+              src={localPreview || resolvedPreview}
               style={styles.avatar}
               alt="profile"
               onError={() => setImageBroken(true)}
