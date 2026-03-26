@@ -2,7 +2,7 @@ import "./App.css";
 import cow from "./images/cow.png";
 
 import {
-  BrowserRouter as Router,
+  HashRouter as Router,
   Routes,
   Route,
   useNavigate,
