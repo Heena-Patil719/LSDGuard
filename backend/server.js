@@ -11,7 +11,7 @@ const scanRoutes = require("./routes/scan");
 const userRoutes = require("./routes/user");
 const app = express();
 const axios = require("axios");
- 
+const mlProxyRoutes = require("./routes/mlProxy");
 
 /* CONNECT DATABASE */
 connectDB();
@@ -71,6 +71,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/cow", cowRoutes);
 app.use("/api/scan", scanRoutes);
 app.use("/api/user", userRoutes);
+app.use("/api/scan", mlProxyRoutes);
 
 /* ROOT ROUTE */
 app.get("/", (req, res) => {
