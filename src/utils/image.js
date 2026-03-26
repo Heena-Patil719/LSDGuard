@@ -1,35 +1,29 @@
+// ✅ ALWAYS use production backend (fixes mobile + server error)
 const resolveBackendBase = () => {
-  const envBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
-    "";
-
-  if (envBase) {
-    return envBase.replace(/\/api\/?$/, "");
-  }
-
-  if (typeof window !== "undefined" && window.location?.hostname) {
-    const protocol = window.location.protocol || "http:";
-    return `${protocol}//${window.location.hostname}:5000`;
-  }
-
-  return "http://localhost:5000";
+  return "https://lsdguard.onrender.com";
 };
 
 export const fileBase = resolveBackendBase();
 export const apiBase = `${fileBase}/api`;
 
+// ------------------ HELPERS ------------------
+
 const asArray = (value) => value.filter(Boolean);
+
+// ------------------ FILE URL ------------------
 
 export const getUploadedFileUrl = (value) => {
   if (!value || typeof value !== "string") return "";
 
+  // If already full URL → return as is
   if (value.startsWith("http://") || value.startsWith("https://")) {
     return value;
   }
 
   return `${fileBase}/uploads/${encodeURIComponent(value)}`;
 };
+
+// ------------------ COW IMAGE ------------------
 
 export const getCowImageValue = (cow) => {
   if (!cow || typeof cow !== "object") return "";
@@ -43,6 +37,11 @@ export const getCowImageValue = (cow) => {
     cow.imageURL,
   ])[0] || "";
 };
+
+export const getCowImageUrl = (cow) =>
+  getUploadedFileUrl(getCowImageValue(cow));
+
+// ------------------ USER IMAGE ------------------
 
 export const getUserProfileImageValue = (user) => {
   if (!user || typeof user !== "object") return "";
@@ -59,8 +58,6 @@ export const getUserProfileImageValue = (user) => {
     user.imageURL,
   ])[0] || "";
 };
-
-export const getCowImageUrl = (cow) => getUploadedFileUrl(getCowImageValue(cow));
 
 export const getUserProfileImageUrl = (user) =>
   getUploadedFileUrl(getUserProfileImageValue(user));
