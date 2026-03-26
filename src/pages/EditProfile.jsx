@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
 import { getUserProfileImageUrl } from "../utils/image";
@@ -7,7 +7,10 @@ import { apiBase } from "../utils/api";
 
 export default function EditProfile() {
   const navigate = useNavigate();
-  const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+  const storedUser = useMemo(
+    () => JSON.parse(localStorage.getItem("user") || "{}"),
+    []
+  );
   const { t } = useLanguage();
   const fileInputRef = useRef(null);
 
@@ -77,7 +80,7 @@ export default function EditProfile() {
     };
 
     loadUserProfile();
-  }, [storedUser, t]);
+  }, [storedUser?._id, t]);
 
   const handlePhoto = (e) => {
     const file = e.target.files[0];
@@ -238,6 +241,9 @@ export default function EditProfile() {
               type="file"
               accept="image/*"
               onChange={handlePhoto}
+              onClick={(e) => {
+                e.target.value = "";
+              }}
               style={{ display: "none" }}
             />
             <div style={styles.photoHint}>
