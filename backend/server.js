@@ -9,12 +9,38 @@ const authRoutes = require("./routes/auth");
 const cowRoutes = require("./routes/cow");
 const scanRoutes = require("./routes/scan");
 const userRoutes = require("./routes/user");
-
 const app = express();
+const axios = require("axios");
+ 
 
 /* CONNECT DATABASE */
 connectDB();
 
+
+// Add this route BEFORE module.exports
+app.post("/api/scan/predict", async (req, res) => {
+  try {
+    const formData = new FormData();
+    // Forward files from frontend to HF Spaces
+    for (const [key, file] of Object.entries(req.files || {})) {
+      formData.append("images", file);
+    }
+    // Call HF Spaces from backend (no CORS issues)
+    const response = await axios.post(
+      "https://huggingface.co/spaces/cdmore/LSDGUARD/api/predict",
+      formData,
+      {
+        headers: formData.getHeaders()
+      }
+    );
+    res.json(response.data);
+  } catch (error) {
+    console.error("ML API error:", error.message);
+    res.status(500).json({ 
+      detail: error.message || "ML prediction failed" 
+    });
+  }
+});
 /* MIDDLEWARE */
 app.use(
   helmet({
