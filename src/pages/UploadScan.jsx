@@ -5,7 +5,7 @@ import { backendBase } from "../utils/api";
 
 const ML_API_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API_URL) ||
-  "http://localhost:8000";
+  "https://huggingface.co/spaces/cdmore/LSDGUARD";
 
 const APP_API_BASE = backendBase;
 
