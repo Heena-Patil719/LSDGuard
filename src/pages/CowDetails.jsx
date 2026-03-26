@@ -4,7 +4,8 @@ import { getCow, getCowScans } from "../services/api";
 import ScanCard from "../components/ScanCard";
 import { useLanguage } from "../context/useLanguage";
 import { useRef } from "react";
-import { backendBase, apiBase } from "../utils/api";
+import { apiBase } from "../utils/api";
+import { getCowImageUrl } from "../utils/image";
 
 export default function CowDetails() {
   const { id } = useParams();
@@ -21,8 +22,6 @@ export default function CowDetails() {
   const [reportError, setReportError] = useState(null);
   const reportInputRef = useRef(null);
   const { t, translateCowName } = useLanguage();
-
-  const fileBase = backendBase;
 
   useEffect(() => {
     loadData();
@@ -107,6 +106,7 @@ export default function CowDetails() {
   if (!cow) return <h2 style={{ padding: "20px", color: "var(--text)" }}>{t("cowDetails.loading")}</h2>;
 
   const displayName = translateCowName(cow.cowName);
+  const heroImageUrl = getCowImageUrl(cow);
   const doctorReports = (() => {
     const arr = Array.isArray(cow.doctorReports) ? [...cow.doctorReports] : [];
     if (cow.healthReport && !arr.includes(cow.healthReport)) arr.unshift(cow.healthReport);
@@ -194,9 +194,9 @@ export default function CowDetails() {
             <h2 style={styles.heroTitle}>{displayName}</h2>
             <p style={styles.heroText}>{t("cowDetails.heroText")}</p>
           </div>
-          {cow.photo && (
+          {heroImageUrl && (
             <img
-              src={`${fileBase}/uploads/${encodeURIComponent(cow.photo)}`}
+              src={heroImageUrl}
               alt={displayName}
               style={styles.heroImage}
             />
