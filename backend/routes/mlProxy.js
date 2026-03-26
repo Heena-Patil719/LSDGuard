@@ -1,6 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const fetch = require("node-fetch");
+
+const ML_SERVICE_BASE =
+  (process.env.ML_SERVICE_BASE || "https://cdmore-lsd-guard.hf.space").replace(/\/+$/, "");
  
 // Proxy endpoint for ML predictions
 router.post("/predict", async (req, res) => {
@@ -36,7 +39,7 @@ router.post("/predict", async (req, res) => {
  
     // Forward to HF Spaces
     const hfResponse = await fetch(
-      "https://huggingface.co/spaces/cdmore/lsd_guard/api/predict",
+      `${ML_SERVICE_BASE}/predict`,
       {
         method: "POST",
         body: form,
