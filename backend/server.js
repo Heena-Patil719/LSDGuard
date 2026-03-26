@@ -27,7 +27,7 @@ app.post("/api/scan/predict", async (req, res) => {
     }
     // Call HF Spaces from backend (no CORS issues)
     const response = await axios.post(
-      "https://huggingface.co/spaces/cdmore/LSDGUARD/api/predict",
+      "https://huggingface.co/spaces/cdmore/lsd_guard/api/predict",
       formData,
       {
         headers: formData.getHeaders()
