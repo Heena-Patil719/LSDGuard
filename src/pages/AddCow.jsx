@@ -136,7 +136,6 @@ export default function AddCow() {
     formData.append("vaccinationsDone", form.vaccinationsDone);
     formData.append("vaccinationsPending", form.vaccinationsPending);
     formData.append("vaccinationsToBeDone", form.vaccinationsToBeDone || "0");
-    formData.append("toBeDoneSlots", JSON.stringify(toBeDoneSlots));
 
     // Send first slot into legacy fields so backend stays unchanged
     if (pendingCount > 0 && vaccinationSlots.length > 0) {
@@ -149,8 +148,26 @@ export default function AddCow() {
       formData.append("pendingVaccinationDoctor", "");
     }
 
-    // Send full slots array as JSON
-    formData.append("vaccinationSlots", JSON.stringify(vaccinationSlots));
+    const normalizedMissedSlots = vaccinationSlots.map((slot) => ({
+      date: slot.date || "",
+      time: slot.time || "",
+      doctor: (slot.doctor || "").trim(),
+      kind: "missed",
+      completed: false,
+    }));
+
+    const normalizedUpcomingSlots = toBeDoneSlots.map((slot) => ({
+      date: slot.date || "",
+      time: slot.time || "",
+      doctor: (slot.doctor || "").trim(),
+      kind: "upcoming",
+      completed: false,
+    }));
+
+    formData.append(
+      "vaccinationSlots",
+      JSON.stringify([...normalizedMissedSlots, ...normalizedUpcomingSlots]),
+    );
 
     formData.append("photo", photo);
     if (report) formData.append("healthReport", report);

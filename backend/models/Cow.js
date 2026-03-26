@@ -6,6 +6,11 @@ const vaccinationSlotSchema = new mongoose.Schema(
     date: { type: String, default: "" },   // "YYYY-MM-DD"
     time: { type: String, default: "" },   // "HH:MM"
     doctor: { type: String, default: "" },
+    kind: {
+      type: String,
+      enum: ["upcoming", "missed"],
+      default: "upcoming",
+    },
     completed: { type: Boolean, default: false },
   },
   { _id: true }

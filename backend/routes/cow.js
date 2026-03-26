@@ -34,7 +34,7 @@ router.post(
         vaccinationsPending,
         pendingVaccinationDate,
         pendingVaccinationDoctor,
-        vaccinationSlots, // NEW — JSON string from frontend
+        vaccinationSlots, // JSON string from frontend
       } = req.body;
 
       /* ================= VALIDATION ================= */
@@ -97,7 +97,15 @@ if (!photoUpload) {
       let parsedSlots = [];
       if (vaccinationSlots) {
         try {
-          parsedSlots = JSON.parse(vaccinationSlots);
+          parsedSlots = JSON.parse(vaccinationSlots)
+            .filter((slot) => slot && (slot.date || slot.time || slot.doctor))
+            .map((slot) => ({
+              date: slot.date || "",
+              time: slot.time || "",
+              doctor: (slot.doctor || "").trim(),
+              kind: slot.kind === "missed" ? "missed" : "upcoming",
+              completed: Boolean(slot.completed),
+            }));
         } catch (e) {
           console.warn("⚠️ Could not parse vaccinationSlots JSON:", e.message);
         }

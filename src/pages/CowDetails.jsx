@@ -130,12 +130,34 @@ export default function CowDetails() {
   // vaccinationsPending = missed/overdue count  
   // vaccinationsDone = completed count
 
-  const upcomingSlots = (Array.isArray(cow.vaccinationSlots) ? cow.vaccinationSlots : [])
-    .filter((s) => !s.completed)
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const savedSlots = Array.isArray(cow.vaccinationSlots) ? cow.vaccinationSlots : [];
+
+  const classifyIncompleteSlot = (slot) => {
+    if (slot?.kind === "missed" || slot?.kind === "upcoming") {
+      return slot.kind;
+    }
+
+    if (!slot?.date) {
+      return "upcoming";
+    }
+
+    const parsed = new Date(`${slot.date}T${slot.time || "00:00"}`);
+    if (Number.isNaN(parsed.getTime())) {
+      return "upcoming";
+    }
+
+    return parsed < today ? "missed" : "upcoming";
+  };
+
+  const upcomingSlots = savedSlots
+    .filter((s) => !s.completed && classifyIncompleteSlot(s) === "upcoming")
     .map((s) => ({ ...s, kind: "upcoming" }));
 
-  const missedSlots = (Array.isArray(cow.vaccinationSlots) ? cow.vaccinationSlots : [])
-    .filter((s) => s.kind === "missed")
+  const missedSlots = savedSlots
+    .filter((s) => !s.completed && classifyIncompleteSlot(s) === "missed")
     .map((s) => ({ ...s, kind: "missed" }));
 
   // Build missed from legacy pendingVaccinationDate if no dedicated missed slots
