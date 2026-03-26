@@ -2,21 +2,13 @@ const express = require("express");
 const router = express.Router();
 const User = require("../models/User");
 const multer = require("multer");
-const path = require("path");
 const Cow = require("../models/Cow");
 const Scan = require("../models/Scan");
 const axios = require("axios");
+const cloudinary = require("../config/cloudinary");
+const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, "uploads/");
-  },
-  filename: function (req, file, cb) {
-    cb(null, "profile_" + Date.now() + path.extname(file.originalname));
-  },
-});
-
-const upload = multer({ storage });
+const upload = multer({ storage: multer.memoryStorage() });
 
 const geocodeCache = {};
 async function geocodeLocation(locationString) {
@@ -196,6 +188,11 @@ router.get("/:id", async (req, res) => {
 
 router.put("/update/:id", upload.single("profileImage"), async (req, res) => {
   try {
+    const existingUser = await User.findById(req.params.id);
+    if (!existingUser) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
     const updateData = {
       name: req.body.name,
       mobile: req.body.mobile,
@@ -203,7 +200,27 @@ router.put("/update/:id", upload.single("profileImage"), async (req, res) => {
       location: req.body.location,
       role: req.body.role,
     };
-    if (req.file) updateData.profileImage = req.file.filename;
+
+    if (req.file) {
+      const uploadedProfile = await uploadToCloudinary(
+        req.file.buffer,
+        "lsdguard/profiles",
+        "image"
+      );
+
+      updateData.profileImage = uploadedProfile.secure_url;
+      updateData.profileImagePublicId = uploadedProfile.public_id;
+
+      if (existingUser.profileImagePublicId) {
+        try {
+          await cloudinary.uploader.destroy(existingUser.profileImagePublicId, {
+            resource_type: "image",
+          });
+        } catch (cleanupError) {
+          console.error("profile image cleanup failed:", cleanupError.message);
+        }
+      }
+    }
 
     const user = await User.findByIdAndUpdate(req.params.id, updateData, {
       new: true,

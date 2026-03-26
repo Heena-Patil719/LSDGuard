@@ -3,14 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
 import { getUserProfileImageUrl } from "../utils/image";
 import { useResolvedImage } from "../hooks/useResolvedImage";
+import { apiBase } from "../utils/api";
 
 export default function EditProfile() {
   const navigate = useNavigate();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const { t } = useLanguage();
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
 
   const [form, setForm] = useState({
     name: "",
@@ -33,7 +31,7 @@ export default function EditProfile() {
       }
 
       try {
-        const res = await fetch(`${fileBase}/api/user/${storedUser._id}`);
+        const res = await fetch(`${apiBase}/user/${storedUser._id}`);
         const data = await res.json();
 
         if (!res.ok) {
@@ -71,7 +69,7 @@ export default function EditProfile() {
     };
 
     loadUserProfile();
-  }, [fileBase, storedUser, t]);
+  }, [storedUser, t]);
 
   const handlePhoto = (e) => {
     const file = e.target.files[0];
@@ -150,7 +148,7 @@ export default function EditProfile() {
     }
 
     try {
-      const res = await fetch(`${fileBase}/api/user/update/${storedUser._id}`, {
+      const res = await fetch(`${apiBase}/user/update/${storedUser._id}`, {
         method: "PUT",
         body: formData,
       });
