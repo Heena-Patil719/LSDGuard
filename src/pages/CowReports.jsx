@@ -2,7 +2,21 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getCow, getCowScans } from "../services/api";
 import { useLanguage } from "../context/useLanguage";
-import { backendBase, apiBase } from "../utils/api";
+import { apiBase } from "../utils/api";
+import { getUploadedFileUrl } from "../utils/image";
+
+const getDisplayFileName = (value) => {
+  if (!value) return "";
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    try {
+      const url = new URL(value);
+      return decodeURIComponent(url.pathname.split("/").pop() || value);
+    } catch (_err) {
+      return value;
+    }
+  }
+  return value;
+};
 
 export default function CowReports() {
   const { id } = useParams();
@@ -17,8 +31,6 @@ export default function CowReports() {
   const [showAllAppReports, setShowAllAppReports] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [openingScanId, setOpeningScanId] = useState(null);
-
-  const fileBase = backendBase;
 
   useEffect(() => {
     loadReports();
@@ -137,7 +149,7 @@ export default function CowReports() {
       );
 
       window.open(
-        `${fileBase}/uploads/${encodeURIComponent(reportFile)}`,
+        getUploadedFileUrl(reportFile),
         "_blank",
         "noopener,noreferrer",
       );
@@ -160,7 +172,7 @@ export default function CowReports() {
     return arr;
   })();
   const sortedScans = [...scans].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
   const visibleDoctorReports = showAllDoctorReports ? doctorReports : doctorReports.slice(0, 3);
   const visibleScans = showAllAppReports ? sortedScans : sortedScans.slice(0, 3);
@@ -168,7 +180,7 @@ export default function CowReports() {
   return (
     <div style={styles.page}>
       <div style={styles.header}>
-        <button style={styles.backBtn} onClick={() => navigate(-1)}>←</button>
+        <button style={styles.backBtn} onClick={() => navigate(-1)}>{"<-"} </button>
         <div>
           <div style={styles.eyebrow}>{t("cowDetails.reports", "Reports")}</div>
           <h2 style={styles.title}>{displayName}</h2>
@@ -183,40 +195,42 @@ export default function CowReports() {
           <div style={styles.muted}>{t("cowDetails.noDoctorReport", "No doctor report uploaded")}</div>
         ) : (
           <>
-          {visibleDoctorReports.map((file, idx) => (
-            <div key={file} style={styles.docRow}>
-              <div style={styles.docInfo}>
-                <div style={styles.docIndex}>#{idx + 1}</div>
-                <div style={styles.pdfName} title={file}>{file}</div>
+            {visibleDoctorReports.map((file, idx) => (
+              <div key={file} style={styles.docRow}>
+                <div style={styles.docInfo}>
+                  <div style={styles.docIndex}>#{idx + 1}</div>
+                  <div style={styles.pdfName} title={file}>
+                    {getDisplayFileName(file)}
+                  </div>
+                </div>
+                <div style={styles.rowActions}>
+                  <a
+                    href={getUploadedFileUrl(file)}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={styles.docBtn}
+                  >
+                    {t("cowDetails.viewReport")}
+                  </a>
+                  <button
+                    type="button"
+                    style={styles.deleteBtn}
+                    onClick={() => handleDeleteDoctorReport(file)}
+                  >
+                    {t("common.delete", "Delete")}
+                  </button>
+                </div>
               </div>
-              <div style={styles.rowActions}>
-                <a
-                  href={`${fileBase}/uploads/${encodeURIComponent(file)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={styles.docBtn}
-                >
-                  {t("cowDetails.viewReport")}
-                </a>
-                <button
-                  type="button"
-                  style={styles.deleteBtn}
-                  onClick={() => handleDeleteDoctorReport(file)}
-                >
-                  {t("common.delete", "Delete")}
-                </button>
-              </div>
-            </div>
-          ))}
-          {doctorReports.length > 3 && (
-            <button
-              type="button"
-              style={styles.viewAllBtn}
-              onClick={() => setShowAllDoctorReports((v) => !v)}
-            >
-              {showAllDoctorReports ? t("common.showLess", "Show less") : t("common.viewAll", "View all")}
-            </button>
-          )}
+            ))}
+            {doctorReports.length > 3 && (
+              <button
+                type="button"
+                style={styles.viewAllBtn}
+                onClick={() => setShowAllDoctorReports((v) => !v)}
+              >
+                {showAllDoctorReports ? t("common.showLess", "Show less") : t("common.viewAll", "View all")}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -227,88 +241,70 @@ export default function CowReports() {
         {sortedScans.length === 0 && (
           <div style={styles.muted}>{t("cowDetails.noScans", "No scans yet")}</div>
         )}
+
         {visibleScans.map((scan) => {
           const created = new Date(scan.createdAt);
           const prettyDate = created.toLocaleString();
-          const fileName = scan.reportFile
-            ? scan.reportFile
-            : `scan-report-${created.toISOString().replace(/[:.]/g, "-")}.pdf`;
+
           return (
             <div key={scan._id} style={styles.scanRow}>
-              <div style={styles.scanMeta}>
-                <div style={styles.badge}>{prettyDate}</div>
-                <div style={styles.severity}>{scan.severity || t("cowDetails.unknownSeverity", "Unknown")}</div>
-                <div style={styles.percent}>
-                  {t("cowDetails.lsdPercent", "LSD Risk")} {Number(scan.lsd_percent || 0).toFixed(1)}%
+              <div style={styles.scanCard}>
+                <div style={styles.scanHeader}>
+                  <div style={styles.badge}>{prettyDate}</div>
+                  <div style={styles.severity}>
+                    {scan.severity || t("cowDetails.unknownSeverity", "Unknown")}
+                  </div>
+                  <div style={styles.percent}>
+                    {t("cowDetails.lsdPercent", "LSD Risk")} {Number(scan.lsd_percent || 0).toFixed(1)}%
+                  </div>
                 </div>
+
                 {scan.avg_score !== undefined && (
-                  <div style={styles.avg}>{t("cowDetails.avgScore", "Avg score")}: {Number(scan.avg_score).toFixed(2)}</div>
+                  <div style={styles.avg}>
+                    {t("cowDetails.avgScore", "Avg score")}: {Number(scan.avg_score).toFixed(2)}
+                  </div>
                 )}
+
+                <div style={styles.imageGrid}>
+                  {["side", "neck", "back", "legs", "under"].map((part) => {
+                    const imageUrl = getUploadedFileUrl(scan[part]);
+                    if (!imageUrl) return null;
+
+                    return (
+                      <div key={part} style={styles.imageBox}>
+                        <img
+                          src={imageUrl}
+                          alt={part}
+                          style={styles.image}
+                          onClick={() => window.open(imageUrl, "_blank", "noopener,noreferrer")}
+                        />
+                        <div style={styles.imageLabel}>{part}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div style={styles.actionsRow}>
+                  <button
+                    style={styles.pdfBtn}
+                    onClick={() => handleOpenAppReport(scan)}
+                    disabled={openingScanId === scan._id}
+                  >
+                    {openingScanId === scan._id ? "Loading..." : "View Report"}
+                  </button>
+
+                  <button
+                    style={styles.deleteBtn}
+                    onClick={() => handleDeleteAppReport(scan._id)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
-
-              <div key={scan._id} style={styles.scanCard}>
-  {/* 📅 HEADER */}
-  <div style={styles.scanHeader}>
-    <div style={styles.badge}>{prettyDate}</div>
-    <div style={styles.severity}>{scan.severity || "Unknown"}</div>
-    <div style={styles.percent}>
-      LSD {Number(scan.lsd_percent || 0).toFixed(1)}%
-    </div>
-  </div>
-
-  {/* 📊 EXTRA INFO */}
-  {scan.avg_score !== undefined && (
-    <div style={styles.avg}>
-      Avg Score: {Number(scan.avg_score).toFixed(2)}
-    </div>
-  )}
-
-  {/* 🖼️ IMAGES ALWAYS VISIBLE */}
-  <div style={styles.imageGrid}>
-    {["side", "neck", "back", "legs", "under"].map((part) => {
-      const filename = scan[part];
-      if (!filename) return null;
-
-      return (
-        <div key={part} style={styles.imageBox}>
-          <img
-            src={`${fileBase}/uploads/${encodeURIComponent(filename)}`}
-            alt={part}
-            style={styles.image}
-            onClick={() =>
-              window.open(
-                `${fileBase}/uploads/${encodeURIComponent(filename)}`,
-                "_blank"
-              )
-            }
-          />
-          <div style={styles.imageLabel}>{part}</div>
-        </div>
-      );
-    })}
-  </div>
-
-  {/* 📄 ACTIONS */}
-  <div style={styles.actionsRow}>
-    <button
-      style={styles.pdfBtn}
-      onClick={() => handleOpenAppReport(scan)}
-      disabled={openingScanId === scan._id}
-    >
-      {openingScanId === scan._id ? "Loading..." : "View Report"}
-    </button>
-
-    <button
-      style={styles.deleteBtn}
-      onClick={() => handleDeleteAppReport(scan._id)}
-    >
-      Delete
-    </button>
-  </div>
-</div>
             </div>
           );
         })}
+
         {sortedScans.length > 3 && (
           <button
             type="button"
@@ -332,16 +328,13 @@ const styles = {
   sub: { margin: 0, fontSize: "14px", color: "rgba(255,255,255,0.9)" },
   card: { background: "var(--card)", borderRadius: "20px", padding: "16px", boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)", border: "1px solid var(--app-border)", marginBottom: "12px" },
   sectionTitle: { fontSize: "16px", fontWeight: "700", marginBottom: "10px", color: "var(--text)" },
-  link: { display: "inline-block", padding: "10px 14px", borderRadius: "12px", background: "linear-gradient(135deg, #219653 0%, #34b566 100%)", color: "white", textDecoration: "none", fontWeight: "700" },
   muted: { color: "var(--text-secondary)", fontStyle: "italic" },
   errorText: { color: "#b91c1c", fontWeight: "600", marginBottom: "10px" },
   scanRow: { border: "1px solid #d9f6e3", borderRadius: "16px", padding: "12px", marginBottom: "10px", background: "#f0fdf4" },
-  scanMeta: { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "10px" },
   badge: { padding: "6px 10px", borderRadius: "10px", background: "var(--card)", border: "1px solid var(--app-border)", fontSize: "12px" },
   severity: { padding: "6px 10px", borderRadius: "10px", background: "#fef3c7", color: "#92400e", fontWeight: "700", fontSize: "12px" },
   percent: { padding: "6px 10px", borderRadius: "10px", background: "#e0f2fe", color: "#075985", fontWeight: "700", fontSize: "12px" },
-  avg: { padding: "6px 10px", borderRadius: "10px", background: "#f3f4f6", color: "var(--text)", fontWeight: "700", fontSize: "12px" },
-  pdfRow: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" },
+  avg: { padding: "6px 10px", borderRadius: "10px", background: "#f3f4f6", color: "var(--text)", fontWeight: "700", fontSize: "12px", marginTop: "8px", width: "fit-content" },
   rowActions: { display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" },
   pdfBtn: { padding: "8px 12px", borderRadius: "10px", background: "linear-gradient(135deg, #219653 0%, #34b566 100%)", color: "white", border: "none", textDecoration: "none", fontWeight: "700", fontSize: "12px", cursor: "pointer" },
   docRow: { display: "grid", gridTemplateColumns: "1fr auto", gap: "12px", alignItems: "center", padding: "10px 12px", borderRadius: "12px", background: "#f0fdf4", border: "1px solid #d9f6e3", marginBottom: "8px" },
@@ -383,59 +376,48 @@ const styles = {
     cursor: "pointer",
   },
   scanCard: {
-  borderRadius: "18px",
-  padding: "14px",
-  marginBottom: "14px",
-  background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)",
-  border: "1px solid #a7f3d0",
-  boxShadow: "0 10px 24px rgba(16,185,129,0.08)",
-},
-
-scanHeader: {
-  display: "flex",
-  gap: "8px",
-  flexWrap: "wrap",
-  marginBottom: "8px",
-},
-
-imageGrid: {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))",
-  gap: "10px",
-  marginTop: "10px",
-},
-
-imageBox: {
-  borderRadius: "12px",
-  overflow: "hidden",
-  background: "white",
-  border: "1px solid #d1fae5",
-  cursor: "pointer",
-  transition: "transform 0.2s",
-},
-
-image: {
-  width: "100%",
-  height: "90px",
-  objectFit: "cover",
-},
-
-imageLabel: {
-  fontSize: "11px",
-  fontWeight: "700",
-  textAlign: "center",
-  padding: "4px",
-  textTransform: "capitalize",
-},
-
-actionsRow: {
-  display: "flex",
-  justifyContent: "space-between",
-  marginTop: "12px",
-},
-  thumbRow: { display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "10px" },
-  thumbActions: { display: "flex", justifyContent: "flex-end", marginTop: "10px" },
-  thumb: { width: "110px", background: "var(--card)", borderRadius: "12px", overflow: "hidden", border: "1px solid var(--app-border)" },
-  thumbImg: { width: "100%", height: "80px", objectFit: "cover" },
-  thumbLabel: { padding: "6px 8px", fontSize: "12px", fontWeight: "700", textTransform: "capitalize" },
+    borderRadius: "18px",
+    padding: "14px",
+    marginBottom: "2px",
+    background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)",
+    border: "1px solid #a7f3d0",
+    boxShadow: "0 10px 24px rgba(16,185,129,0.08)",
+  },
+  scanHeader: {
+    display: "flex",
+    gap: "8px",
+    flexWrap: "wrap",
+    marginBottom: "8px",
+  },
+  imageGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))",
+    gap: "10px",
+    marginTop: "10px",
+  },
+  imageBox: {
+    borderRadius: "12px",
+    overflow: "hidden",
+    background: "white",
+    border: "1px solid #d1fae5",
+    cursor: "pointer",
+    transition: "transform 0.2s",
+  },
+  image: {
+    width: "100%",
+    height: "90px",
+    objectFit: "cover",
+  },
+  imageLabel: {
+    fontSize: "11px",
+    fontWeight: "700",
+    textAlign: "center",
+    padding: "4px",
+    textTransform: "capitalize",
+  },
+  actionsRow: {
+    display: "flex",
+    justifyContent: "space-between",
+    marginTop: "12px",
+  },
 };

@@ -21,6 +21,35 @@ const AI_REMEDY_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_AI_REMEDY_URL) ||
   null;
 
+const getAnimalAgeGroup = (cow) => {
+  if (!cow || typeof cow !== "object") return "";
+
+  const ageYears = Number(cow.ageYears);
+  if (!Number.isNaN(ageYears) && ageYears >= 0) {
+    if (ageYears < 5) return "young_cow";
+    if (ageYears < 12) return "adult_cow";
+    return "aged_cow";
+  }
+
+  if (!cow.dateOfBirth) return "";
+
+  const dob = new Date(cow.dateOfBirth);
+  if (Number.isNaN(dob.getTime())) return "";
+
+  const today = new Date();
+  let years = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  const dayDiff = today.getDate() - dob.getDate();
+
+  if (monthDiff < 0 || (monthDiff === 0 && dayDiff < 0)) {
+    years -= 1;
+  }
+
+  if (years < 5) return "young_cow";
+  if (years < 12) return "adult_cow";
+  return "aged_cow";
+};
+
 // Static, field-tested first-aid remedies (no drugs) keyed by severity
 const buildRemedies = (severity, symptoms = {}) => {
   const level = (severity || "None").toString().toLowerCase();
@@ -118,6 +147,33 @@ export default function UploadScan() {
       pageTopRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [showGuide]);
+
+  useEffect(() => {
+    if (!cowId) return;
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch(`${APP_API_BASE}/api/cow/${cowId}`);
+        if (!res.ok) return;
+
+        const cow = await res.json();
+        if (cancelled) return;
+
+        const nextAge = getAnimalAgeGroup(cow);
+        if (nextAge) {
+          setAnimalAge(nextAge);
+        }
+      } catch (err) {
+        console.warn("Unable to prefill animal age", err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cowId]);
 
   const [images, setImages] = useState({
     side: null,
