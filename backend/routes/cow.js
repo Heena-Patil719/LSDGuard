@@ -74,11 +74,21 @@ if (!photoUpload) {
   return res.status(400).json({ message: "Photo is required" });
 }
 
-const uploadedPhoto = await uploadToCloudinary(
+      const uploadedPhoto = await uploadToCloudinary(
   photoUpload.buffer,
   "lsdguard/cows",
   "image"
 );
+
+      let uploadedReport = null;
+      const healthReportUpload = req.files?.healthReport?.[0];
+      if (healthReportUpload) {
+        uploadedReport = await uploadToCloudinary(
+          healthReportUpload.buffer,
+          "lsdguard/reports",
+          "auto",
+        );
+      }
 
 
       console.log("⏭️ AI check skipped — saving cow directly");
@@ -123,7 +133,9 @@ const uploadedPhoto = await uploadToCloudinary(
         photo: uploadedPhoto.secure_url,
         photoUrl: uploadedPhoto.secure_url,
         photoPublicId: uploadedPhoto.public_id,
-        healthReport: null,
+        healthReport: uploadedReport?.secure_url || null,
+        healthReportPublicId: uploadedReport?.public_id || "",
+        doctorReports: uploadedReport?.secure_url ? [uploadedReport.secure_url] : [],
       });
 
       await newCow.save();

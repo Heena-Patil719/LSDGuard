@@ -1902,9 +1902,9 @@ const styles = {
   primaryBtn: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "flex-start",
+    justifyContent: "center",
     gap: "8px",
-    minHeight: "72px",
+    minHeight: "84px",
     minWidth: 0,
     padding: "12px 12px",
     borderRadius: "22px",
@@ -1913,20 +1913,21 @@ const styles = {
     color: "#166534",
     fontWeight: "700",
     fontSize: "12px",
+    flexDirection: "column",
     boxShadow:
       "0 10px 22px rgba(47, 123, 79, 0.08), inset 0 1px 0 rgba(255,255,255,0.95)",
     letterSpacing: 0,
-    textAlign: "left",
-    whiteSpace: "nowrap",
+    textAlign: "center",
+    whiteSpace: "normal",
     overflow: "hidden",
   },
 
   secondaryBtn: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "flex-start",
+    justifyContent: "center",
     gap: "8px",
-    minHeight: "72px",
+    minHeight: "84px",
     minWidth: 0,
     padding: "12px 12px",
     borderRadius: "22px",
@@ -1935,11 +1936,12 @@ const styles = {
     color: "var(--text)",
     fontWeight: "700",
     fontSize: "12px",
+    flexDirection: "column",
     boxShadow:
       "0 12px 24px rgba(32, 64, 40, 0.06), inset 0 1px 0 rgba(255,255,255,0.88)",
     letterSpacing: 0,
-    textAlign: "left",
-    whiteSpace: "nowrap",
+    textAlign: "center",
+    whiteSpace: "normal",
     overflow: "hidden",
   },
 
@@ -2006,9 +2008,10 @@ const styles = {
 
   actionLabel: {
     display: "block",
-    lineHeight: 1,
-    whiteSpace: "nowrap",
+    lineHeight: 1.25,
+    whiteSpace: "normal",
     minWidth: 0,
+    overflowWrap: "anywhere",
   },
 
   btnDisabled: {

@@ -176,11 +176,22 @@ export default function AddCow() {
         });
         navigate("/home");
       } else {
-        alert(data.message || t("addCow.somethingWentWrong"));
+        const message = data.error || data.message || rawText || t("addCow.somethingWentWrong");
+        await Swal.fire({
+          icon: "error",
+          title: t("addCow.somethingWentWrong"),
+          text: message,
+          confirmButtonColor: "#2fb765",
+        });
       }
     } catch (err) {
       console.error("ADD COW ERROR:", err);
-      alert(t("addCow.somethingWentWrong"));
+      await Swal.fire({
+        icon: "error",
+        title: t("addCow.somethingWentWrong"),
+        text: err.message || t("addCow.somethingWentWrong"),
+        confirmButtonColor: "#2fb765",
+      });
     } finally {
       setLoading(false);
     }
@@ -501,7 +512,9 @@ const stepStyles = {
     fontSize: "14px",
     fontWeight: "700",
     color: "var(--text)",
-    whiteSpace: "nowrap",
+    whiteSpace: "normal",
+    lineHeight: 1.35,
+    minWidth: 0,
   },
   line: {
     flex: 1,
@@ -585,7 +598,7 @@ const styles = {
   },
   slotRow: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
     gap: "12px",
     marginBottom: "0",
   },
@@ -640,7 +653,7 @@ const styles = {
     textAlign: "center",
     border: "1px solid var(--success-border)",
   },
-  photoRow: { display: "flex", alignItems: "center", gap: "14px" },
+  photoRow: { display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" },
   uploadBtn: {
     flex: 1,
     padding: "16px",
@@ -652,7 +665,7 @@ const styles = {
     textAlign: "center",
     background: "var(--background)",
   },
-  genderRow: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" },
+  genderRow: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "12px" },
   genderBtn: {
     padding: "18px",
     borderRadius: "18px",
