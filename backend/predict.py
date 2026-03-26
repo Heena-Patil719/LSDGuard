@@ -15,9 +15,16 @@ from typing import List
 
 app = FastAPI()
 
+cors_origins = os.getenv("ML_CORS_ORIGINS", "*").strip()
+allow_origins = (
+    ["*"]
+    if cors_origins == "*"
+    else [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=allow_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
