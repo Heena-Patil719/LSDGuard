@@ -3,21 +3,14 @@ const Cow = require("../models/Cow");
 const User = require("../models/User");
 const Scan = require("../models/Scan");
 const multer = require("multer");
-const path = require("path");
+const cloudinary = require("../config/cloudinary");
+const uploadToCloudinary = require("../utils/uploadToCloudinary");
 
 const router = express.Router();
 
 /* ================= MULTER CONFIG ================= */
-const storage = multer.diskStorage({
-  destination: function (_req, _file, cb) {
-    cb(null, "uploads/");
-  },
-  filename: function (_req, file, cb) {
-    cb(null, Date.now() + "-" + file.originalname);
-  },
-});
+const upload = multer({ storage: multer.memoryStorage() });
 
-const upload = multer({ storage });
 
 /* ================= ADD COW ================= */
 router.post(
@@ -76,10 +69,17 @@ router.post(
       }
 
       /* ================= FILE HANDLING ================= */
-      const photoFile = req.files?.photo?.[0]?.filename;
-      if (!photoFile) {
-        return res.status(400).json({ message: "Photo is required" });
-      }
+const photoUpload = req.files?.photo?.[0];
+if (!photoUpload) {
+  return res.status(400).json({ message: "Photo is required" });
+}
+
+const uploadedPhoto = await uploadToCloudinary(
+  photoUpload.buffer,
+  "lsdguard/cows",
+  "image"
+);
+
 
       console.log("⏭️ AI check skipped — saving cow directly");
 
@@ -120,10 +120,10 @@ router.post(
         pendingVaccinationDoctor:
           pendingCount > 0 ? (pendingVaccinationDoctor || "").trim() : "",
         vaccinationSlots: parsedSlots,
-        photo: photoFile,
-        healthReport: req.files?.healthReport
-          ? req.files.healthReport[0].filename
-          : null,
+        photo: uploadedPhoto.secure_url,
+        photoUrl: uploadedPhoto.secure_url,
+        photoPublicId: uploadedPhoto.public_id,
+        healthReport: null,
       });
 
       await newCow.save();
@@ -195,15 +195,24 @@ router.post(
         return res.status(400).json({ message: "No report file provided" });
       }
 
-      const filename = fileField.filename;
-      cow.healthReport = filename; // keep last uploaded as primary
+      const uploadedReport = await uploadToCloudinary(
+        fileField.buffer,
+        "lsdguard/reports",
+        "auto",
+      );
+
+      const fileUrl = uploadedReport.secure_url;
+      const publicId = uploadedReport.public_id;
+      const previousPrimary = cow.healthReport;
+
+      cow.healthReport = fileUrl; // keep last uploaded as primary
+      cow.healthReportPublicId = publicId;
       if (!Array.isArray(cow.doctorReports)) cow.doctorReports = [];
-      // seed with previous primary if missing
-      if (cow.healthReport && !cow.doctorReports.includes(cow.healthReport)) {
-        cow.doctorReports.push(cow.healthReport);
+      if (previousPrimary && !cow.doctorReports.includes(previousPrimary)) {
+        cow.doctorReports.push(previousPrimary);
       }
-      if (!cow.doctorReports.includes(filename)) {
-        cow.doctorReports.push(filename);
+      if (!cow.doctorReports.includes(fileUrl)) {
+        cow.doctorReports.push(fileUrl);
       }
       await cow.save();
 
@@ -348,6 +357,32 @@ router.delete("/:id", async (req, res) => {
     const cowId = req.params.id;
     const cow = await Cow.findById(cowId);
     if (!cow) return res.status(404).json({ message: "Cow not found" });
+
+    if (cow.photoPublicId) {
+      try {
+        await cloudinary.uploader.destroy(cow.photoPublicId, {
+          resource_type: "image",
+        });
+      } catch (cloudErr) {
+        console.warn("PHOTO DELETE WARNING:", cloudErr.message);
+      }
+    }
+
+    if (cow.healthReportPublicId) {
+      try {
+        await cloudinary.uploader.destroy(cow.healthReportPublicId, {
+          resource_type: "raw",
+        });
+      } catch (rawErr) {
+        try {
+          await cloudinary.uploader.destroy(cow.healthReportPublicId, {
+            resource_type: "image",
+          });
+        } catch (cloudErr) {
+          console.warn("REPORT DELETE WARNING:", cloudErr.message);
+        }
+      }
+    }
 
     await Cow.findByIdAndDelete(cowId);
     await Scan.deleteMany({ cowId });

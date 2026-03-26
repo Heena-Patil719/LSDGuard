@@ -74,8 +74,20 @@ const cowSchema = new mongoose.Schema(
     photo: {
       type: String,
     },
+    photoUrl: {
+      type: String,
+      default: "",
+    },
+    photoPublicId: {
+      type: String,
+      default: "",
+    },
     healthReport: {
       type: String,
+    },
+    healthReportPublicId: {
+      type: String,
+      default: "",
     },
     doctorReports: {
       type: [String],
