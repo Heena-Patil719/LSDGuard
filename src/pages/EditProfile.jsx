@@ -24,6 +24,7 @@ export default function EditProfile() {
   const [localPreview, setLocalPreview] = useState("");
   const [selectedPhotoName, setSelectedPhotoName] = useState("");
   const [imageBroken, setImageBroken] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState("");
   const [locationLoading, setLocationLoading] = useState(false);
   const resolvedPreview = useResolvedImage(preview);
 
@@ -82,6 +83,7 @@ export default function EditProfile() {
     const file = e.target.files[0];
     setPhoto(file);
     setSelectedPhotoName(file?.name || "");
+    setSaveSuccess("");
 
     if (!file) {
       setLocalPreview("");
@@ -105,6 +107,7 @@ export default function EditProfile() {
     const value = e.target.value;
     if (/^\d{0,10}$/.test(value)) {
       setForm({ ...form, mobile: value });
+      setSaveSuccess("");
     }
   };
 
@@ -189,8 +192,7 @@ export default function EditProfile() {
       setSelectedPhotoName("");
       setPhoto(null);
       setImageBroken(false);
-      alert(t("profile.updated"));
-      navigate("/home");
+      setSaveSuccess(t("profile.updated"));
     } catch (err) {
       console.error(err);
       alert(t("profile.serverError"));
@@ -241,6 +243,9 @@ export default function EditProfile() {
             <div style={styles.photoHint}>
               {selectedPhotoName || "No new photo selected"}
             </div>
+            {selectedPhotoName ? (
+              <div style={styles.photoSelectedTag}>This photo is selected</div>
+            ) : null}
           </div>
         </div>
 
@@ -286,6 +291,8 @@ export default function EditProfile() {
             />
           </label>
         </div>
+
+        {saveSuccess ? <div style={styles.successText}>{saveSuccess}</div> : null}
 
         <button style={styles.saveBtn} onClick={handleSave}>
           {t("profile.saveChanges")}
@@ -394,6 +401,16 @@ const styles = {
     lineHeight: 1.4,
     wordBreak: "break-word",
   },
+  photoSelectedTag: {
+    alignSelf: "flex-start",
+    padding: "6px 10px",
+    borderRadius: "999px",
+    background: "var(--surface-soft)",
+    border: "1px solid var(--success-border)",
+    color: "var(--success-text)",
+    fontSize: "12px",
+    fontWeight: "700",
+  },
   formGrid: {
     display: "grid",
     gridTemplateColumns: "1fr",
@@ -426,5 +443,15 @@ const styles = {
     fontWeight: "800",
     cursor: "pointer",
     fontSize: "16px",
+  },
+  successText: {
+    marginTop: "10px",
+    padding: "10px 12px",
+    borderRadius: "12px",
+    background: "var(--surface-soft)",
+    border: "1px solid var(--success-border)",
+    color: "var(--success-text)",
+    fontWeight: "700",
+    fontSize: "13px",
   },
 };

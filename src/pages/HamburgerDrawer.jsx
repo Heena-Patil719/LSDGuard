@@ -7,6 +7,7 @@ import { useResolvedImage } from "../hooks/useResolvedImage";
 export default function HamburgerDrawer({ open, onClose, userName, user, setTheme }) {
   const navigate = useNavigate();
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [showThemeOptions, setShowThemeOptions] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
   const { language, setLanguage, availableLanguages, t } = useLanguage();
   const currentLanguageName = t(`language.names.${language}`, language.toUpperCase());
@@ -72,15 +73,38 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
 
         <div style={styles.sectionTitle}>{t("menu.settings")}</div>
         <div style={styles.itemColumn}>
-          <div style={styles.itemLabel}>{t("menu.appearance")}</div>
-          <select
-            value={themeMode}
-            onChange={(e) => changeTheme(e.target.value)}
-            style={styles.select}
+          <button
+            type="button"
+            style={styles.itemDropdownTrigger}
+            onClick={() => setShowThemeOptions((current) => !current)}
           >
-            <option value="light">{t("menu.lightTheme")}</option>
-            <option value="dark">{t("menu.darkTheme")}</option>
-          </select>
+            <span>{t("menu.appearance")}</span>
+            <span style={styles.dropdownArrow}>{showThemeOptions ? "▴" : "▾"}</span>
+          </button>
+          {showThemeOptions ? (
+            <div style={styles.dropdownOptions}>
+              <button
+                type="button"
+                style={{
+                  ...styles.dropdownOption,
+                  ...(themeMode === "light" ? styles.activeDropdownOption : null),
+                }}
+                onClick={() => changeTheme("light")}
+              >
+                {t("menu.lightTheme")}
+              </button>
+              <button
+                type="button"
+                style={{
+                  ...styles.dropdownOption,
+                  ...(themeMode === "dark" ? styles.activeDropdownOption : null),
+                }}
+                onClick={() => changeTheme("dark")}
+              >
+                {t("menu.darkTheme")}
+              </button>
+            </div>
+          ) : null}
         </div>
         <div style={styles.item} onClick={() => setShowLanguageModal(true)}>
           {t("menu.language")} - {currentLanguageName}
@@ -220,19 +244,40 @@ const styles = {
   },
 
   itemColumn: {
-    padding: "12px 10px",
+    padding: "0",
     borderRadius: "14px",
     display: "flex",
     flexDirection: "column",
-    gap: "8px",
+    gap: "6px",
   },
 
-  itemLabel: {
+  itemDropdownTrigger: {
+    padding: "12px 10px",
+    borderRadius: "14px",
+    border: "none",
+    background: "transparent",
+    cursor: "pointer",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
     fontSize: "14px",
     color: "var(--text)",
+    textAlign: "left",
   },
 
-  select: {
+  dropdownArrow: {
+    fontSize: "16px",
+    color: "var(--text-secondary)",
+  },
+
+  dropdownOptions: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+    padding: "0 10px 4px",
+  },
+
+  dropdownOption: {
     width: "100%",
     padding: "10px 12px",
     borderRadius: "12px",
@@ -241,6 +286,14 @@ const styles = {
     color: "var(--text)",
     fontSize: "14px",
     outline: "none",
+    cursor: "pointer",
+    textAlign: "left",
+  },
+
+  activeDropdownOption: {
+    border: "1px solid var(--success-border)",
+    color: "var(--success-text)",
+    background: "var(--surface-soft)",
   },
 
   logout: {
