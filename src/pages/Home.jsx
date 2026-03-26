@@ -21,6 +21,20 @@ import { getCow, getCowScans } from "../services/api";
 import { apiBase, getCowImageUrl } from "../utils/image";
 import { useResolvedImage } from "../hooks/useResolvedImage";
 
+const startOfToday = () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+};
+
+const parseVaccinationSlotDate = (slot) => {
+  if (!slot?.date) return null;
+
+  const combined = slot.time ? `${slot.date}T${slot.time}` : `${slot.date}T00:00`;
+  const parsed = new Date(combined);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 export default function Home({ setTheme }) {
   const reminderIntervalMs = 12 * 60 * 60 * 1000;
   const storedUser = localStorage.getItem("user");
@@ -235,73 +249,101 @@ export default function Home({ setTheme }) {
   // ─── UPDATED: build notifications with pending/upcoming classification ───────
   // Only include cows where vaccinationsPending > 0 OR upcomingVaccinationDate exists
   // Exclude cows where ALL vaccinations are completed (pending === 0 AND no upcoming date)
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = startOfToday();
 
   const vaccinationNotifications = cows
-    .map((cow) => {
-      const pendingCount = Number(cow.vaccinationsPending || 0);
+    .flatMap((cow) => {
+      const incompleteSlots = Array.isArray(cow.vaccinationSlots)
+        ? cow.vaccinationSlots
+            .filter((slot) => !slot?.completed)
+            .map((slot) => ({
+              ...slot,
+              parsedDate: parseVaccinationSlotDate(slot),
+            }))
+            .filter((slot) => slot.parsedDate)
+            .sort((a, b) => a.parsedDate - b.parsedDate)
+        : [];
 
-      // Pending vaccination date
-      const pendingRawDate = cow.pendingVaccinationDate
+      const overdueSlots = incompleteSlots.filter((slot) => slot.parsedDate < today);
+      const upcomingSlots = incompleteSlots.filter((slot) => slot.parsedDate >= today);
+
+      const legacyPendingDate = cow.pendingVaccinationDate
         ? new Date(cow.pendingVaccinationDate)
         : null;
-      const pendingDateValid =
-        pendingRawDate && !Number.isNaN(pendingRawDate.getTime());
+      const legacyPendingValid =
+        legacyPendingDate && !Number.isNaN(legacyPendingDate.getTime());
+      const legacyDoctor = (cow.pendingVaccinationDoctor || "").trim();
 
-      // Upcoming vaccination date (a separate field for scheduled future vaccines)
-      // Falls back to pendingVaccinationDate if no separate upcoming field
-      const upcomingRawDate = cow.upcomingVaccinationDate
-        ? new Date(cow.upcomingVaccinationDate)
-        : null;
-      const upcomingDateValid =
-        upcomingRawDate && !Number.isNaN(upcomingRawDate.getTime());
+      const createNotification = (type, count, displayDate, displayDoctor) => {
+        const displayDateValid = displayDate && !Number.isNaN(displayDate.getTime());
 
-      // Determine type:
-      // "pending" → vaccinationsPending > 0
-      // "upcoming" → vaccinationsPending === 0 but upcomingVaccinationDate is set in the future
-      // Skip entirely if pending === 0 and no upcoming date (i.e. vaccination completed)
-      const hasPending = pendingCount > 0;
-      const hasUpcoming =
-        upcomingDateValid && upcomingRawDate >= today;
-
-      if (!hasPending && !hasUpcoming) return null; // ← completed, skip
-
-      const type = hasPending ? "pending" : "upcoming";
-
-      // Choose which date/doctor to display
-      const displayDate = hasPending
-        ? pendingRawDate
-        : upcomingRawDate;
-      const displayDateValid = hasPending ? pendingDateValid : upcomingDateValid;
-
-      return {
-        id: cow._id,
-        cowName: formatCowName(cow.cowName),
-        pendingCount,
-        type, // "pending" | "upcoming"
-        doctorName:
-          cow.pendingVaccinationDoctor || t("home.doctorNotAdded"),
-        formattedDate: displayDateValid
-          ? displayDate.toLocaleDateString("en-IN", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })
-          : t("home.dateNotAdded"),
-        dayName: displayDateValid
-          ? displayDate.toLocaleDateString("en-IN", { weekday: "long" })
-          : t("home.scheduleSoon"),
-        formattedTime: displayDateValid
-          ? displayDate.toLocaleTimeString("en-IN", {
-              hour: "numeric",
-              minute: "2-digit",
-            })
-          : t("home.timeNotAdded"),
-        rawDate: displayDate,
+        return {
+          id: `${cow._id}-${type}`,
+          cowId: cow._id,
+          cowName: formatCowName(cow.cowName),
+          pendingCount: count,
+          type,
+          doctorName: displayDoctor || t("home.doctorNotAdded"),
+          formattedDate: displayDateValid
+            ? displayDate.toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })
+            : t("home.dateNotAdded"),
+          dayName: displayDateValid
+            ? displayDate.toLocaleDateString("en-IN", { weekday: "long" })
+            : t("home.scheduleSoon"),
+          formattedTime: displayDateValid
+            ? displayDate.toLocaleTimeString("en-IN", {
+                hour: "numeric",
+                minute: "2-digit",
+              })
+            : t("home.timeNotAdded"),
+          rawDate: displayDate,
+        };
       };
+
+      const notifications = [];
+
+      if (overdueSlots.length > 0) {
+        notifications.push(
+          createNotification(
+            "pending",
+            overdueSlots.length,
+            overdueSlots[0].parsedDate,
+            overdueSlots[0].doctor || legacyDoctor,
+          ),
+        );
+      }
+
+      if (upcomingSlots.length > 0) {
+        notifications.push(
+          createNotification(
+            "upcoming",
+            upcomingSlots.length,
+            upcomingSlots[0].parsedDate,
+            upcomingSlots[0].doctor || legacyDoctor,
+          ),
+        );
+      }
+
+      if (notifications.length > 0) {
+        return notifications;
+      }
+
+      const legacyPendingCount = Math.max(0, Number(cow.vaccinationsPending || 0));
+      if (legacyPendingCount <= 0) return [];
+
+      return [
+        createNotification(
+          legacyPendingValid && legacyPendingDate >= today ? "upcoming" : "pending",
+          legacyPendingCount,
+          legacyPendingValid ? legacyPendingDate : null,
+          legacyDoctor,
+        ),
+      ];
     })
-    .filter(Boolean) // remove nulls (completed cows)
     // ── Sort: pending FIRST, then upcoming; within each group sort by date asc
     .sort((a, b) => {
       if (a.type !== b.type) {
@@ -329,7 +371,7 @@ export default function Home({ setTheme }) {
 
     const now = Date.now();
     const shouldOpen = vaccinationNotifications.some((notification) => {
-      const reminderKey = `vaccinationReminder:${notification.id}`;
+      const reminderKey = `vaccinationReminder:${notification.cowId}:${notification.type}`;
       const lastShown = Number(localStorage.getItem(reminderKey) || 0);
       return !lastShown || now - lastShown >= reminderIntervalMs;
     });
@@ -337,7 +379,7 @@ export default function Home({ setTheme }) {
     if (shouldOpen) {
       vaccinationNotifications.forEach((notification) => {
         localStorage.setItem(
-          `vaccinationReminder:${notification.id}`,
+          `vaccinationReminder:${notification.cowId}:${notification.type}`,
           String(now),
         );
       });
@@ -359,7 +401,7 @@ export default function Home({ setTheme }) {
     const now = Date.now();
     vaccinationNotifications.forEach((notification) => {
       localStorage.setItem(
-        `vaccinationReminder:${notification.id}`,
+        `vaccinationReminder:${notification.cowId}:${notification.type}`,
         String(now),
       );
     });
@@ -640,7 +682,6 @@ export default function Home({ setTheme }) {
             </div>
           ) : (
             <div style={styles.inspectHint}>
-              <span style={styles.inspectHintIcon}>👆</span>
               <div style={styles.inspectHintContent}>
                 <span style={styles.inspectHintTitle}>
                   {t("home.inspectCow", "Inspect Cow")}
@@ -814,7 +855,7 @@ opacity: item.value ? 1 : 0.2,
               <div style={styles.notifSummaryChip}>
                 <span style={styles.notifSummaryDot("upcoming")} />
                 <span>
-                  {upcomingNotifCount} {t("home.upcomingCountSuffix") || "Upcoming"}
+                  {upcomingNotifCount} {t("home.upcomingCountSuffix", "upcoming")}
                 </span>
               </div>
             </div>
@@ -825,11 +866,11 @@ opacity: item.value ? 1 : 0.2,
                 { key: "all", label: `All (${vaccinationNotifications.length})` },
                 {
                   key: "pending",
-                  label: `⚠ Pending (${pendingNotifCount})`,
+                  label: `Pending (${pendingNotifCount})`,
                 },
                 {
                   key: "upcoming",
-                  label: `🗓 Upcoming (${upcomingNotifCount})`,
+                  label: `Upcoming (${upcomingNotifCount})`,
                 },
               ].map((tab) => (
                 <button
