@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { backendBase } from "../utils/api";
 
 const ML_API_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API_URL) ||
   "http://localhost:8000";
 
-const APP_API_BASE =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
-  "http://localhost:5000";
+const APP_API_BASE = backendBase;
 
 const imageSlots = [
   { key: "side", labelKey: "uploadScan.sideView" },

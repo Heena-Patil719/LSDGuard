@@ -12,10 +12,7 @@ import { auth, provider } from "../firebase";
 import emailjs from "@emailjs/browser";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
-
-const API_BASE =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
-  "http://localhost:5000";
+import { apiBase } from "../utils/api";
 
 export default function Signup() {
   const { t } = useLanguage();
@@ -91,7 +88,7 @@ export default function Signup() {
       throw new Error("Missing Google sign-in token");
     }
 
-    const response = await fetch(`${API_BASE}/api/auth/google`, {
+    const response = await fetch(`${apiBase}/auth/google`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -281,7 +278,7 @@ export default function Signup() {
     };
 
     try {
-      const res = await fetch("http://localhost:5000/api/auth/signup", {
+      const res = await fetch(`${apiBase}/auth/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(userData),

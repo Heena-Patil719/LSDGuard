@@ -11,10 +11,7 @@ import {
 } from "firebase/auth";
 import { auth, provider } from "../firebase";
 import { useLanguage } from "../context/useLanguage";
-
-const API_BASE =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
-  "http://localhost:5000";
+import { apiBase } from "../utils/api";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -74,7 +71,7 @@ export default function Login() {
       throw new Error("Missing Google sign-in token");
     }
 
-    const response = await fetch(`${API_BASE}/api/auth/google`, {
+    const response = await fetch(`${apiBase}/auth/google`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -122,7 +119,7 @@ export default function Login() {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE}/api/auth/login`, {
+      const response = await fetch(`${apiBase}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: cleanEmail, password }),
