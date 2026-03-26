@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
 import { getUserProfileImageUrl } from "../utils/image";
@@ -9,6 +9,7 @@ export default function EditProfile() {
   const navigate = useNavigate();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const { t } = useLanguage();
+  const fileInputRef = useRef(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -21,6 +22,7 @@ export default function EditProfile() {
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
   const [localPreview, setLocalPreview] = useState("");
+  const [selectedPhotoName, setSelectedPhotoName] = useState("");
   const [imageBroken, setImageBroken] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const resolvedPreview = useResolvedImage(preview);
@@ -51,6 +53,7 @@ export default function EditProfile() {
 
         setPreview(getUserProfileImageUrl(data));
         setLocalPreview("");
+        setSelectedPhotoName("");
         setImageBroken(false);
       } catch (err) {
         console.error(err);
@@ -66,6 +69,7 @@ export default function EditProfile() {
 
           setPreview(getUserProfileImageUrl(storedUser));
           setLocalPreview("");
+          setSelectedPhotoName("");
           setImageBroken(false);
         }
       }
@@ -77,6 +81,7 @@ export default function EditProfile() {
   const handlePhoto = (e) => {
     const file = e.target.files[0];
     setPhoto(file);
+    setSelectedPhotoName(file?.name || "");
 
     if (!file) {
       setLocalPreview("");
@@ -181,6 +186,8 @@ export default function EditProfile() {
       localStorage.setItem("user", JSON.stringify(data));
       setPreview(getUserProfileImageUrl(data));
       setLocalPreview("");
+      setSelectedPhotoName("");
+      setPhoto(null);
       setImageBroken(false);
       alert(t("profile.updated"));
       navigate("/home");
@@ -207,6 +214,7 @@ export default function EditProfile() {
         <div style={styles.avatarSection}>
           {((localPreview || resolvedPreview) && !imageBroken) ? (
             <img
+              key={localPreview || resolvedPreview}
               src={localPreview || resolvedPreview}
               style={styles.avatar}
               alt="profile"
@@ -215,10 +223,25 @@ export default function EditProfile() {
           ) : (
             <div style={styles.avatarPlaceholder}>FP</div>
           )}
-          <label style={styles.uploadBtn}>
-            {t("profile.changePhoto")}
-            <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: "none" }} />
-          </label>
+          <div style={styles.photoControls}>
+            <button
+              type="button"
+              style={styles.uploadBtn}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {t("profile.changePhoto")}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhoto}
+              style={{ display: "none" }}
+            />
+            <div style={styles.photoHint}>
+              {selectedPhotoName || "No new photo selected"}
+            </div>
+          </div>
         </div>
 
         <div style={styles.formGrid}>
@@ -248,29 +271,19 @@ export default function EditProfile() {
             <input
               style={styles.input}
               value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              readOnly
               placeholder={t("profile.emailPlaceholder")}
             />
           </label>
 
           <label style={styles.label}>
             {t("profile.location")}
-            <div style={styles.locationRow}>
-              <input
-                style={{ ...styles.input, ...styles.locationInput }}
-                value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
-                placeholder={t("profile.locationPlaceholder")}
-              />
-              <button
-                type="button"
-                style={styles.locationBtn}
-                onClick={handleUseMyLocation}
-                disabled={locationLoading}
-              >
-                {locationLoading ? "Locating..." : "Use My Location"}
-              </button>
-            </div>
+            <input
+              style={styles.input}
+              value={form.location}
+              readOnly
+              placeholder={t("profile.locationPlaceholder")}
+            />
           </label>
         </div>
 
@@ -341,6 +354,13 @@ const styles = {
     gap: "14px",
     marginBottom: "14px",
   },
+  photoControls: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
+    minWidth: 0,
+    flex: 1,
+  },
   avatar: {
     width: "82px",
     height: "82px",
@@ -368,6 +388,12 @@ const styles = {
     fontWeight: "700",
     color: "var(--text)",
   },
+  photoHint: {
+    fontSize: "12px",
+    color: "var(--text-secondary)",
+    lineHeight: 1.4,
+    wordBreak: "break-word",
+  },
   formGrid: {
     display: "grid",
     gridTemplateColumns: "1fr",
@@ -388,25 +414,6 @@ const styles = {
     background: "var(--input)",
     color: "var(--text)",
     fontSize: "14px",
-  },
-  locationRow: {
-    display: "grid",
-    gridTemplateColumns: "1fr auto",
-    gap: "10px",
-    alignItems: "center",
-  },
-  locationInput: {
-    margin: 0,
-  },
-  locationBtn: {
-    padding: "12px 14px",
-    borderRadius: "14px",
-    border: "1px solid var(--success-border)",
-    background: "var(--surface-soft)",
-    color: "var(--success-text)",
-    fontWeight: "700",
-    cursor: "pointer",
-    whiteSpace: "nowrap",
   },
   saveBtn: {
     marginTop: "14px",

@@ -6,11 +6,11 @@ import { useResolvedImage } from "../hooks/useResolvedImage";
 
 export default function HamburgerDrawer({ open, onClose, userName, user, setTheme }) {
   const navigate = useNavigate();
-  const [showThemeModal, setShowThemeModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
   const { language, setLanguage, availableLanguages, t } = useLanguage();
   const currentLanguageName = t(`language.names.${language}`, language.toUpperCase());
+  const [themeMode, setThemeMode] = useState(localStorage.getItem("theme") || "light");
   const profileImageUrl = getUserProfileImageUrl(user);
   const resolvedProfileImageUrl = useResolvedImage(profileImageUrl);
 
@@ -25,7 +25,7 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
     if (setTheme) {
       setTheme(mode);
     }
-    setShowThemeModal(false);
+    setThemeMode(mode);
   };
 
   const changeLanguage = (nextLanguage) => {
@@ -71,7 +71,17 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
         <div style={styles.item} onClick={() => navigate("/notifications")}>{t("menu.notifications")}</div>
 
         <div style={styles.sectionTitle}>{t("menu.settings")}</div>
-        <div style={styles.item} onClick={() => setShowThemeModal(true)}>{t("menu.appearance")}</div>
+        <div style={styles.itemColumn}>
+          <div style={styles.itemLabel}>{t("menu.appearance")}</div>
+          <select
+            value={themeMode}
+            onChange={(e) => changeTheme(e.target.value)}
+            style={styles.select}
+          >
+            <option value="light">{t("menu.lightTheme")}</option>
+            <option value="dark">{t("menu.darkTheme")}</option>
+          </select>
+        </div>
         <div style={styles.item} onClick={() => setShowLanguageModal(true)}>
           {t("menu.language")} - {currentLanguageName}
         </div>
@@ -90,26 +100,6 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
 
         <div style={styles.logout} onClick={logout}>{t("common.logout")}</div>
       </div>
-
-      {showThemeModal && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modal}>
-            <h3 style={styles.modalTitle}>{t("menu.selectTheme")}</h3>
-
-            <button style={styles.themeBtn} onClick={() => changeTheme("light")}>
-              {t("menu.lightTheme")}
-            </button>
-
-            <button style={styles.themeBtn} onClick={() => changeTheme("dark")}>
-              {t("menu.darkTheme")}
-            </button>
-
-            <button style={styles.cancelBtn} onClick={() => setShowThemeModal(false)}>
-              {t("common.cancel")}
-            </button>
-          </div>
-        </div>
-      )}
 
       {showLanguageModal && (
         <div style={styles.modalOverlay}>
@@ -227,6 +217,30 @@ const styles = {
     fontSize: "14px",
     color: "var(--text)",
     borderRadius: "14px",
+  },
+
+  itemColumn: {
+    padding: "12px 10px",
+    borderRadius: "14px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
+  },
+
+  itemLabel: {
+    fontSize: "14px",
+    color: "var(--text)",
+  },
+
+  select: {
+    width: "100%",
+    padding: "10px 12px",
+    borderRadius: "12px",
+    border: "1px solid var(--app-border)",
+    background: "var(--input)",
+    color: "var(--text)",
+    fontSize: "14px",
+    outline: "none",
   },
 
   logout: {
