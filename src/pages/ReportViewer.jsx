@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { apiBase } from "../utils/image";
+import { apiBase } from "../utils/api";
 
 export default function ReportViewer() {
   const location = useLocation();
@@ -44,6 +44,12 @@ export default function ReportViewer() {
     };
   }, [location.search]);
 
+  useEffect(() => {
+    if (viewerUrl && isPdf) {
+      window.location.replace(viewerUrl);
+    }
+  }, [viewerUrl, isPdf]);
+
   return (
     <div style={styles.page}>
       <div style={styles.header}>
@@ -55,9 +61,9 @@ export default function ReportViewer() {
           <h2 style={styles.title}>{title}</h2>
           <div style={styles.fileType}>{fileLabel}</div>
         </div>
-        {reportUrl ? (
-          <a href={reportUrl} target="_blank" rel="noreferrer" style={styles.openBtn}>
-            Open in new tab
+        {viewerUrl ? (
+          <a href={viewerUrl} style={styles.openBtn}>
+            Open report
           </a>
         ) : null}
       </div>
@@ -66,12 +72,12 @@ export default function ReportViewer() {
         {!reportUrl ? (
           <div style={styles.empty}>No report available</div>
         ) : isPdf ? (
-          <>
-            <iframe title={title} src={viewerUrl} style={styles.viewer} />
+          <div style={styles.redirectCard}>
+            <div style={styles.redirectTitle}>Opening report...</div>
             <div style={styles.helperText}>
-              If the PDF still does not appear, tap "Open in new tab" once. The report file itself is saved correctly.
+              The PDF is being opened directly in this tab for proper viewing.
             </div>
-          </>
+          </div>
         ) : (
           <img src={viewerUrl} alt={title} style={styles.image} />
         )}
@@ -150,12 +156,6 @@ const styles = {
     display: "flex",
     flexDirection: "column",
   },
-  viewer: {
-    width: "100%",
-    height: "calc(100vh - 210px)",
-    border: "none",
-    background: "white",
-  },
   image: {
     display: "block",
     width: "100%",
@@ -168,11 +168,24 @@ const styles = {
     textAlign: "center",
   },
   helperText: {
-    padding: "12px 16px",
-    borderTop: "1px solid var(--app-border)",
     color: "var(--text-secondary)",
     fontSize: "13px",
     lineHeight: 1.5,
+  },
+  redirectCard: {
+    minHeight: "240px",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "10px",
+    padding: "24px",
+    textAlign: "center",
     background: "var(--surface-soft)",
+  },
+  redirectTitle: {
+    fontSize: "20px",
+    fontWeight: "700",
+    color: "var(--text)",
   },
 };

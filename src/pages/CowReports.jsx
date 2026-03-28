@@ -18,12 +18,13 @@ const getDisplayFileName = (value) => {
   return value;
 };
 
-const openReportViewer = (navigate, url, title) => {
-  navigate(
-    `/report-viewer?url=${encodeURIComponent(url)}&title=${encodeURIComponent(
-      title || "Report",
-    )}`,
-  );
+const buildInlineReportUrl = (url, title) =>
+  `${apiBase}/cow/report/view?url=${encodeURIComponent(url)}&name=${encodeURIComponent(
+    title || "Report.pdf",
+  )}`;
+
+const openInlineReport = (url, title) => {
+  window.location.assign(buildInlineReportUrl(url, title));
 };
 
 export default function CowReports() {
@@ -169,11 +170,7 @@ export default function CowReports() {
         ),
       );
 
-      openReportViewer(
-        navigate,
-        getUploadedFileUrl(reportFile),
-        `${displayName} report`,
-      );
+      openInlineReport(getUploadedFileUrl(reportFile), `${displayName} report.pdf`);
     } catch (err) {
       console.error(err);
       setActionError(err.message || "Could not open report");
@@ -230,11 +227,10 @@ export default function CowReports() {
                     style={styles.docBtn}
                     onClick={(e) => {
                       e.preventDefault();
-                      openReportViewer(
-                        navigate,
-                        getUploadedFileUrl(file),
-                        getDoctorReportMeta(file).name,
-                      );
+                        openInlineReport(
+                          getUploadedFileUrl(file),
+                          getDoctorReportMeta(file).name,
+                        );
                     }}
                   >
                     {t("cowDetails.viewReport")}
