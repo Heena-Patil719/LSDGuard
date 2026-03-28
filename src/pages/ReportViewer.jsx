@@ -5,7 +5,7 @@ export default function ReportViewer() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { reportUrl, title, isPdf, fileLabel } = useMemo(() => {
+  const { reportUrl, title, isPdf, fileLabel, viewerUrl } = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const reportUrl = params.get("url") || "";
     const title = params.get("title") || "Report Viewer";
@@ -15,11 +15,31 @@ export default function ReportViewer() {
       /\.pdf($|\?)/i.test(normalizedTitle) ||
       reportUrl.includes("/raw/upload/");
 
+    let displayTitle = normalizedTitle;
+    if (
+      !displayTitle ||
+      displayTitle === "Report Viewer" ||
+      /^[a-z0-9_-]{16,}$/i.test(displayTitle)
+    ) {
+      try {
+        const url = new URL(reportUrl);
+        const lastSegment = decodeURIComponent(url.pathname.split("/").pop() || "");
+        displayTitle = lastSegment || "Report";
+      } catch (_err) {
+        displayTitle = normalizedTitle || "Report";
+      }
+    }
+
+    const viewerUrl = isPdf
+      ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(reportUrl)}`
+      : reportUrl;
+
     return {
       reportUrl,
-      title: normalizedTitle,
+      title: displayTitle,
       isPdf,
       fileLabel: isPdf ? "PDF report" : "Image report",
+      viewerUrl,
     };
   }, [location.search]);
 
@@ -46,15 +66,13 @@ export default function ReportViewer() {
           <div style={styles.empty}>No report available</div>
         ) : isPdf ? (
           <>
-            <object data={reportUrl} type="application/pdf" style={styles.viewer}>
-              <iframe title={title} src={reportUrl} style={styles.viewer} />
-            </object>
+            <iframe title={title} src={viewerUrl} style={styles.viewer} />
             <div style={styles.helperText}>
-              The report opens here for reading first. Use the browser controls only if you want to download it.
+              The report opens here for reading first. Use "Open in new tab" only if you need the original file.
             </div>
           </>
         ) : (
-          <img src={reportUrl} alt={title} style={styles.image} />
+          <img src={viewerUrl} alt={title} style={styles.image} />
         )}
       </div>
     </div>
@@ -91,7 +109,7 @@ const styles = {
   },
   title: {
     margin: "6px 0 0",
-    fontSize: "22px",
+    fontSize: "20px",
     lineHeight: 1.2,
     wordBreak: "break-word",
   },
