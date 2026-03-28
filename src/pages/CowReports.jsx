@@ -40,6 +40,17 @@ export default function CowReports() {
   const [actionError, setActionError] = useState(null);
   const [openingScanId, setOpeningScanId] = useState(null);
 
+  const getDoctorReportMeta = (file) => {
+    const meta = Array.isArray(cow?.doctorReportMeta)
+      ? cow.doctorReportMeta.find((item) => item.url === file)
+      : null;
+
+    return {
+      url: file,
+      name: meta?.name || getDisplayFileName(file),
+    };
+  };
+
   useEffect(() => {
     loadReports();
   }, [id, t]);
@@ -91,7 +102,9 @@ export default function CowReports() {
       setCow((prev) => ({
         ...prev,
         healthReport: data.healthReport || null,
+        healthReportName: data.healthReportName || "",
         doctorReports: Array.isArray(data.doctorReports) ? data.doctorReports : [],
+        doctorReportMeta: Array.isArray(data.doctorReportMeta) ? data.doctorReportMeta : [],
       }));
     } catch (err) {
       console.error(err);
@@ -208,7 +221,7 @@ export default function CowReports() {
                 <div style={styles.docInfo}>
                   <div style={styles.docIndex}>#{idx + 1}</div>
                   <div style={styles.pdfName} title={file}>
-                    {getDisplayFileName(file)}
+                    {getDoctorReportMeta(file).name}
                   </div>
                 </div>
                 <div style={styles.rowActions}>
@@ -220,7 +233,7 @@ export default function CowReports() {
                       openReportViewer(
                         navigate,
                         getUploadedFileUrl(file),
-                        getDisplayFileName(file),
+                        getDoctorReportMeta(file).name,
                       );
                     }}
                   >

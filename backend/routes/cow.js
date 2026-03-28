@@ -5,8 +5,52 @@ const Scan = require("../models/Scan");
 const multer = require("multer");
 const cloudinary = require("../config/cloudinary");
 const uploadToCloudinary = require("../utils/uploadToCloudinary");
+const axios = require("axios");
 
 const router = express.Router();
+
+const getDisplayFileName = (value) => {
+  if (!value) return "";
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    try {
+      const url = new URL(value);
+      return decodeURIComponent(url.pathname.split("/").pop() || value);
+    } catch (_err) {
+      return value;
+    }
+  }
+  return value;
+};
+
+const ensureDoctorReportMeta = (cow) => {
+  if (!Array.isArray(cow.doctorReportMeta)) {
+    cow.doctorReportMeta = [];
+  }
+
+  const existingUrls = new Set(
+    cow.doctorReportMeta.map((item) => item?.url).filter(Boolean)
+  );
+
+  if (Array.isArray(cow.doctorReports)) {
+    cow.doctorReports.filter(Boolean).forEach((url) => {
+      if (!existingUrls.has(url)) {
+        cow.doctorReportMeta.push({
+          url,
+          name:
+            url === cow.healthReport && cow.healthReportName
+              ? cow.healthReportName
+              : getDisplayFileName(url),
+          publicId:
+            url === cow.healthReport && cow.healthReportPublicId
+              ? cow.healthReportPublicId
+              : "",
+        });
+      }
+    });
+  }
+
+  return cow.doctorReportMeta;
+};
 
 /* ================= MULTER CONFIG ================= */
 const upload = multer({ storage: multer.memoryStorage() });
@@ -145,8 +189,18 @@ if (!photoUpload) {
         photoUrl: uploadedPhoto.secure_url,
         photoPublicId: uploadedPhoto.public_id,
         healthReport: uploadedReport?.secure_url || null,
+        healthReportName: healthReportUpload?.originalname || "",
         healthReportPublicId: uploadedReport?.public_id || "",
         doctorReports: uploadedReport?.secure_url ? [uploadedReport.secure_url] : [],
+        doctorReportMeta: uploadedReport?.secure_url
+          ? [
+              {
+                url: uploadedReport.secure_url,
+                name: healthReportUpload?.originalname || getDisplayFileName(uploadedReport.secure_url),
+                publicId: uploadedReport.public_id || "",
+              },
+            ]
+          : [],
       });
 
       await newCow.save();
@@ -171,12 +225,45 @@ router.get("/user/:userId", async (req, res) => {
         c.doctorReports = [c.healthReport];
         saveOps.push(c.save());
       }
+      ensureDoctorReportMeta(c);
     });
     if (saveOps.length) await Promise.all(saveOps);
     res.status(200).json(cows);
   } catch (err) {
     console.error("❌ FETCH ERROR:", err);
     res.status(500).json({ message: "Failed to fetch cows" });
+  }
+});
+
+router.get("/report/view", async (req, res) => {
+  try {
+    const reportUrl = String(req.query.url || "").trim();
+    const reportName = String(req.query.name || "report.pdf").trim();
+
+    if (!reportUrl || !/^https?:\/\//i.test(reportUrl)) {
+      return res.status(400).send("Invalid report URL");
+    }
+
+    const response = await axios.get(reportUrl, {
+      responseType: "arraybuffer",
+      timeout: 15000,
+    });
+
+    const contentType =
+      response.headers["content-type"] ||
+      (reportUrl.toLowerCase().includes(".pdf") || reportUrl.includes("/raw/upload/")
+        ? "application/pdf"
+        : "application/octet-stream");
+
+    res.setHeader("Content-Type", contentType);
+    res.setHeader(
+      "Content-Disposition",
+      `inline; filename*=UTF-8''${encodeURIComponent(reportName)}`
+    );
+    res.send(Buffer.from(response.data));
+  } catch (err) {
+    console.error("REPORT VIEW ERROR:", err.message);
+    res.status(500).send("Could not open report");
   }
 });
 
@@ -187,8 +274,9 @@ router.get("/:id", async (req, res) => {
     if (!cow) return res.status(404).json({ message: "Cow not found" });
     if (cow.healthReport && (!Array.isArray(cow.doctorReports) || cow.doctorReports.length === 0)) {
       cow.doctorReports = [cow.healthReport];
-      await cow.save();
     }
+    ensureDoctorReportMeta(cow);
+    await cow.save();
     res.json(cow);
   } catch (err) {
     console.error(err);
@@ -230,22 +318,45 @@ router.post(
       const fileUrl = uploadedReport.secure_url;
       const publicId = uploadedReport.public_id;
       const previousPrimary = cow.healthReport;
+      const previousPrimaryName = cow.healthReportName;
+      const previousPrimaryPublicId = cow.healthReportPublicId;
 
       cow.healthReport = fileUrl; // keep last uploaded as primary
+      cow.healthReportName = fileField.originalname || getDisplayFileName(fileUrl);
       cow.healthReportPublicId = publicId;
       if (!Array.isArray(cow.doctorReports)) cow.doctorReports = [];
+      if (!Array.isArray(cow.doctorReportMeta)) cow.doctorReportMeta = [];
       if (previousPrimary && !cow.doctorReports.includes(previousPrimary)) {
         cow.doctorReports.push(previousPrimary);
+      }
+      if (
+        previousPrimary &&
+        !cow.doctorReportMeta.some((report) => report.url === previousPrimary)
+      ) {
+        cow.doctorReportMeta.push({
+          url: previousPrimary,
+          name: previousPrimaryName || getDisplayFileName(previousPrimary),
+          publicId: previousPrimaryPublicId || "",
+        });
       }
       if (!cow.doctorReports.includes(fileUrl)) {
         cow.doctorReports.push(fileUrl);
       }
+      const nextMeta = {
+        url: fileUrl,
+        name: fileField.originalname || getDisplayFileName(fileUrl),
+        publicId,
+      };
+      cow.doctorReportMeta = cow.doctorReportMeta.filter((report) => report.url !== fileUrl);
+      cow.doctorReportMeta.push(nextMeta);
       await cow.save();
 
       res.status(200).json({
         message: "Report uploaded",
         healthReport: cow.healthReport,
+        healthReportName: cow.healthReportName,
         doctorReports: cow.doctorReports,
+        doctorReportMeta: cow.doctorReportMeta,
       });
     } catch (err) {
       console.error("UPLOAD REPORT ERROR:", err);
@@ -271,11 +382,20 @@ async function deleteReport(req, res) {
     const currentReports = Array.isArray(cow.doctorReports)
       ? cow.doctorReports.filter(Boolean)
       : [];
+    const currentReportMeta = Array.isArray(cow.doctorReportMeta)
+      ? cow.doctorReportMeta.filter(Boolean)
+      : [];
 
     cow.doctorReports = currentReports.filter((report) => report !== filename);
+    cow.doctorReportMeta = currentReportMeta.filter((report) => report.url !== filename);
 
     if (cow.healthReport === filename) {
       cow.healthReport = cow.doctorReports[0] || null;
+      const nextPrimary = cow.doctorReportMeta.find(
+        (report) => report.url === cow.healthReport
+      );
+      cow.healthReportName = nextPrimary?.name || "";
+      cow.healthReportPublicId = nextPrimary?.publicId || "";
     }
 
     await cow.save();
@@ -283,7 +403,9 @@ async function deleteReport(req, res) {
     res.status(200).json({
       message: "Report deleted",
       healthReport: cow.healthReport,
+      healthReportName: cow.healthReportName,
       doctorReports: cow.doctorReports,
+      doctorReportMeta: cow.doctorReportMeta,
     });
   } catch (err) {
     console.error("DELETE REPORT ERROR:", err);
@@ -294,6 +416,7 @@ async function deleteReport(req, res) {
 /* ================= DELETE CURRENT/SELECTED REPORT ================= */
 router.delete("/:id/report", deleteReport);
 router.post("/:id/report/delete", deleteReport);
+
 
 /* ================= SCHEDULE VACCINATION ================= */
 // Now accepts full vaccinationSlots array as well as legacy fields

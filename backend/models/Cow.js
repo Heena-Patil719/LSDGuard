@@ -16,6 +16,15 @@ const vaccinationSlotSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const doctorReportMetaSchema = new mongoose.Schema(
+  {
+    url: { type: String, default: "" },
+    name: { type: String, default: "" },
+    publicId: { type: String, default: "" },
+  },
+  { _id: false }
+);
+
 const cowSchema = new mongoose.Schema(
   {
     owner: {
@@ -90,12 +99,20 @@ const cowSchema = new mongoose.Schema(
     healthReport: {
       type: String,
     },
+    healthReportName: {
+      type: String,
+      default: "",
+    },
     healthReportPublicId: {
       type: String,
       default: "",
     },
     doctorReports: {
       type: [String],
+      default: [],
+    },
+    doctorReportMeta: {
+      type: [doctorReportMetaSchema],
       default: [],
     },
   },

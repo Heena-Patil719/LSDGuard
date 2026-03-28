@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { apiBase } from "../utils/image";
 
 export default function ReportViewer() {
   const location = useLocation();
@@ -31,7 +32,7 @@ export default function ReportViewer() {
     }
 
     const viewerUrl = isPdf
-      ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(reportUrl)}`
+      ? `${apiBase}/cow/report/view?url=${encodeURIComponent(reportUrl)}&name=${encodeURIComponent(displayTitle)}`
       : reportUrl;
 
     return {
