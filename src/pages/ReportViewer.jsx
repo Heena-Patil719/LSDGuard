@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiBase } from "../utils/api";
 
@@ -6,7 +6,7 @@ export default function ReportViewer() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { reportUrl, title, isPdf, fileLabel, viewerUrl } = useMemo(() => {
+  const { reportUrl, title, isPdf, fileLabel, viewerUrl, downloadUrl, embeddedPdfUrl } = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const reportUrl = params.get("url") || "";
     const title = params.get("title") || "Report Viewer";
@@ -34,6 +34,12 @@ export default function ReportViewer() {
     const viewerUrl = isPdf
       ? `${apiBase}/cow/report/view?url=${encodeURIComponent(reportUrl)}&name=${encodeURIComponent(displayTitle)}`
       : reportUrl;
+    const downloadUrl = isPdf
+      ? `${viewerUrl}&download=1`
+      : viewerUrl;
+    const embeddedPdfUrl = isPdf
+      ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(viewerUrl)}`
+      : "";
 
     return {
       reportUrl,
@@ -41,14 +47,10 @@ export default function ReportViewer() {
       isPdf,
       fileLabel: isPdf ? "PDF report" : "Image report",
       viewerUrl,
+      downloadUrl,
+      embeddedPdfUrl,
     };
   }, [location.search]);
-
-  useEffect(() => {
-    if (viewerUrl && isPdf) {
-      window.location.replace(viewerUrl);
-    }
-  }, [viewerUrl, isPdf]);
 
   return (
     <div style={styles.page}>
@@ -61,23 +63,30 @@ export default function ReportViewer() {
           <h2 style={styles.title}>{title}</h2>
           <div style={styles.fileType}>{fileLabel}</div>
         </div>
-        {viewerUrl ? (
-          <a href={viewerUrl} style={styles.openBtn}>
-            Open report
-          </a>
-        ) : null}
+        <div style={styles.headerActions}>
+          {viewerUrl ? (
+            <a href={viewerUrl} target="_blank" rel="noreferrer" style={styles.openBtn}>
+              Open full page
+            </a>
+          ) : null}
+          {downloadUrl ? (
+            <a href={downloadUrl} style={styles.downloadBtn}>
+              Download PDF
+            </a>
+          ) : null}
+        </div>
       </div>
 
       <div style={styles.viewerCard}>
         {!reportUrl ? (
           <div style={styles.empty}>No report available</div>
         ) : isPdf ? (
-          <div style={styles.redirectCard}>
-            <div style={styles.redirectTitle}>Opening report...</div>
+          <>
+            <iframe title={title} src={embeddedPdfUrl} style={styles.viewer} />
             <div style={styles.helperText}>
-              The PDF is being opened directly in this tab for proper viewing.
+              The report is shown here for reading. Download only if you want to save a copy.
             </div>
-          </div>
+          </>
         ) : (
           <img src={viewerUrl} alt={title} style={styles.image} />
         )}
@@ -106,6 +115,12 @@ const styles = {
   headerText: {
     flex: 1,
     minWidth: 0,
+  },
+  headerActions: {
+    display: "flex",
+    gap: "8px",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
   },
   eyebrow: {
     fontSize: "12px",
@@ -146,6 +161,16 @@ const styles = {
     fontWeight: "700",
     whiteSpace: "nowrap",
   },
+  downloadBtn: {
+    padding: "10px 14px",
+    borderRadius: "14px",
+    background: "rgba(0,0,0,0.14)",
+    border: "1px solid rgba(255,255,255,0.25)",
+    color: "white",
+    textDecoration: "none",
+    fontWeight: "700",
+    whiteSpace: "nowrap",
+  },
   viewerCard: {
     background: "var(--card)",
     borderRadius: "22px",
@@ -155,6 +180,12 @@ const styles = {
     minHeight: "calc(100vh - 140px)",
     display: "flex",
     flexDirection: "column",
+  },
+  viewer: {
+    width: "100%",
+    height: "calc(100vh - 230px)",
+    border: "none",
+    background: "white",
   },
   image: {
     display: "block",
@@ -168,24 +199,11 @@ const styles = {
     textAlign: "center",
   },
   helperText: {
+    padding: "12px 16px",
+    borderTop: "1px solid var(--app-border)",
     color: "var(--text-secondary)",
     fontSize: "13px",
     lineHeight: 1.5,
-  },
-  redirectCard: {
-    minHeight: "240px",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: "10px",
-    padding: "24px",
-    textAlign: "center",
     background: "var(--surface-soft)",
-  },
-  redirectTitle: {
-    fontSize: "20px",
-    fontWeight: "700",
-    color: "var(--text)",
   },
 };

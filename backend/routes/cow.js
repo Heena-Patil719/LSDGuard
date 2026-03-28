@@ -239,6 +239,7 @@ router.get("/report/view", async (req, res) => {
   try {
     const reportUrl = String(req.query.url || "").trim();
     const reportName = String(req.query.name || "report.pdf").trim();
+    const shouldDownload = String(req.query.download || "").trim() === "1";
 
     if (!reportUrl || !/^https?:\/\//i.test(reportUrl)) {
       return res.status(400).send("Invalid report URL");
@@ -258,7 +259,7 @@ router.get("/report/view", async (req, res) => {
     res.setHeader("Content-Type", contentType);
     res.setHeader(
       "Content-Disposition",
-      `inline; filename*=UTF-8''${encodeURIComponent(reportName)}`
+      `${shouldDownload ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(reportName)}`
     );
     res.send(Buffer.from(response.data));
   } catch (err) {
