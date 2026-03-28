@@ -78,9 +78,9 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
             style={styles.itemDropdownTrigger}
             onClick={() => setShowThemeOptions((current) => !current)}
           >
-            <span>{t("menu.appearance")}</span>
-            <span style={styles.dropdownArrow}>{showThemeOptions ? "▴" : "▾"}</span>
+            {t("menu.appearance")}
           </button>
+
           {showThemeOptions ? (
             <div style={styles.dropdownOptions}>
               <button
@@ -106,6 +106,7 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
             </div>
           ) : null}
         </div>
+
         <div style={styles.item} onClick={() => setShowLanguageModal(true)}>
           {t("menu.language")} - {currentLanguageName}
         </div>
@@ -248,52 +249,42 @@ const styles = {
     borderRadius: "14px",
     display: "flex",
     flexDirection: "column",
-    gap: "6px",
+    gap: "4px",
   },
 
   itemDropdownTrigger: {
+    width: "100%",
     padding: "12px 10px",
     borderRadius: "14px",
     border: "none",
     background: "transparent",
     cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
     fontSize: "14px",
     color: "var(--text)",
     textAlign: "left",
-  },
-
-  dropdownArrow: {
-    fontSize: "16px",
-    color: "var(--text-secondary)",
   },
 
   dropdownOptions: {
     display: "flex",
     flexDirection: "column",
-    gap: "6px",
-    padding: "0 10px 4px",
+    gap: "4px",
+    padding: "0 10px 6px 22px",
   },
 
   dropdownOption: {
     width: "100%",
-    padding: "10px 12px",
-    borderRadius: "12px",
-    border: "1px solid var(--app-border)",
-    background: "var(--input)",
+    padding: "2px 0",
+    border: "none",
+    background: "transparent",
     color: "var(--text)",
     fontSize: "14px",
-    outline: "none",
     cursor: "pointer",
     textAlign: "left",
   },
 
   activeDropdownOption: {
-    border: "1px solid var(--success-border)",
     color: "var(--success-text)",
-    background: "var(--surface-soft)",
+    fontWeight: "700",
   },
 
   logout: {
@@ -313,7 +304,8 @@ const styles = {
     background: "var(--overlay-strong)",
     display: "flex",
     justifyContent: "center",
-    alignItems: "center",
+    alignItems: "flex-start",
+    paddingTop: "36px",
     zIndex: 2000,
   },
 
@@ -322,6 +314,7 @@ const styles = {
     padding: "22px",
     borderRadius: "22px",
     width: "270px",
+    maxWidth: "calc(100vw - 28px)",
     textAlign: "center",
     boxShadow: "0 18px 34px rgba(0,0,0,0.18)",
   },

@@ -9,6 +9,13 @@ export const getUploadedFileUrl = (value) => {
   if (!value || typeof value !== "string") return "";
 
   if (value.startsWith("http://") || value.startsWith("https://")) {
+    if (
+      value.includes("res.cloudinary.com/") &&
+      value.toLowerCase().includes(".pdf") &&
+      value.includes("/image/upload/")
+    ) {
+      return value.replace("/image/upload/", "/raw/upload/");
+    }
     return value;
   }
 

@@ -83,10 +83,13 @@ if (!photoUpload) {
       let uploadedReport = null;
       const healthReportUpload = req.files?.healthReport?.[0];
       if (healthReportUpload) {
+        const reportResourceType = healthReportUpload.mimetype?.includes("pdf")
+          ? "raw"
+          : "image";
         uploadedReport = await uploadToCloudinary(
           healthReportUpload.buffer,
           "lsdguard/reports",
-          "auto",
+          reportResourceType,
         );
       }
 
@@ -215,10 +218,13 @@ router.post(
         return res.status(400).json({ message: "No report file provided" });
       }
 
+      const reportResourceType = fileField.mimetype?.includes("pdf")
+        ? "raw"
+        : "image";
       const uploadedReport = await uploadToCloudinary(
         fileField.buffer,
         "lsdguard/reports",
-        "auto",
+        reportResourceType,
       );
 
       const fileUrl = uploadedReport.secure_url;
