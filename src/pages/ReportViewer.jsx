@@ -5,16 +5,22 @@ export default function ReportViewer() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { reportUrl, title, isPdf, viewerUrl } = useMemo(() => {
+  const { reportUrl, title, isPdf, fileLabel } = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const reportUrl = params.get("url") || "";
     const title = params.get("title") || "Report Viewer";
-    const isPdf = /\.pdf($|\?)/i.test(reportUrl);
-    const viewerUrl = isPdf
-      ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(reportUrl)}`
-      : reportUrl;
+    const normalizedTitle = decodeURIComponent(title);
+    const isPdf =
+      /\.pdf($|\?)/i.test(reportUrl) ||
+      /\.pdf($|\?)/i.test(normalizedTitle) ||
+      reportUrl.includes("/raw/upload/");
 
-    return { reportUrl, title, isPdf, viewerUrl };
+    return {
+      reportUrl,
+      title: normalizedTitle,
+      isPdf,
+      fileLabel: isPdf ? "PDF report" : "Image report",
+    };
   }, [location.search]);
 
   return (
@@ -26,10 +32,11 @@ export default function ReportViewer() {
         <div style={styles.headerText}>
           <div style={styles.eyebrow}>Report Viewer</div>
           <h2 style={styles.title}>{title}</h2>
+          <div style={styles.fileType}>{fileLabel}</div>
         </div>
         {reportUrl ? (
           <a href={reportUrl} target="_blank" rel="noreferrer" style={styles.openBtn}>
-            Open Original
+            Open in new tab
           </a>
         ) : null}
       </div>
@@ -38,9 +45,16 @@ export default function ReportViewer() {
         {!reportUrl ? (
           <div style={styles.empty}>No report available</div>
         ) : isPdf ? (
-          <iframe title={title} src={viewerUrl} style={styles.viewer} />
+          <>
+            <object data={reportUrl} type="application/pdf" style={styles.viewer}>
+              <iframe title={title} src={reportUrl} style={styles.viewer} />
+            </object>
+            <div style={styles.helperText}>
+              The report opens here for reading first. Use the browser controls only if you want to download it.
+            </div>
+          </>
         ) : (
-          <img src={viewerUrl} alt={title} style={styles.image} />
+          <img src={reportUrl} alt={title} style={styles.image} />
         )}
       </div>
     </div>
@@ -77,8 +91,15 @@ const styles = {
   },
   title: {
     margin: "6px 0 0",
-    fontSize: "24px",
+    fontSize: "22px",
     lineHeight: 1.2,
+    wordBreak: "break-word",
+  },
+  fileType: {
+    marginTop: "6px",
+    fontSize: "12px",
+    color: "rgba(255,255,255,0.88)",
+    fontWeight: "700",
   },
   backBtn: {
     width: "40px",
@@ -107,10 +128,12 @@ const styles = {
     boxShadow: "0 14px 30px rgba(42, 82, 52, 0.08)",
     overflow: "hidden",
     minHeight: "calc(100vh - 140px)",
+    display: "flex",
+    flexDirection: "column",
   },
   viewer: {
     width: "100%",
-    minHeight: "calc(100vh - 140px)",
+    height: "calc(100vh - 210px)",
     border: "none",
     background: "white",
   },
@@ -124,5 +147,13 @@ const styles = {
     padding: "24px",
     color: "var(--text-secondary)",
     textAlign: "center",
+  },
+  helperText: {
+    padding: "12px 16px",
+    borderTop: "1px solid var(--app-border)",
+    color: "var(--text-secondary)",
+    fontSize: "13px",
+    lineHeight: 1.5,
+    background: "var(--surface-soft)",
   },
 };
