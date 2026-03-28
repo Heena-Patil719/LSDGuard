@@ -6,7 +6,7 @@ export default function ReportViewer() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { reportUrl, title, isPdf, fileLabel, viewerUrl, downloadUrl, embeddedPdfUrl } = useMemo(() => {
+  const { reportUrl, title, isPdf, fileLabel, viewerUrl, downloadUrl } = useMemo(() => {
     const params = new URLSearchParams(location.search);
     const reportUrl = params.get("url") || "";
     const title = params.get("title") || "Report Viewer";
@@ -37,9 +37,6 @@ export default function ReportViewer() {
     const downloadUrl = isPdf
       ? `${viewerUrl}&download=1`
       : viewerUrl;
-    const embeddedPdfUrl = isPdf
-      ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(viewerUrl)}`
-      : "";
 
     return {
       reportUrl,
@@ -48,7 +45,6 @@ export default function ReportViewer() {
       fileLabel: isPdf ? "PDF report" : "Image report",
       viewerUrl,
       downloadUrl,
-      embeddedPdfUrl,
     };
   }, [location.search]);
 
@@ -64,11 +60,6 @@ export default function ReportViewer() {
           <div style={styles.fileType}>{fileLabel}</div>
         </div>
         <div style={styles.headerActions}>
-          {viewerUrl ? (
-            <a href={viewerUrl} target="_blank" rel="noreferrer" style={styles.openBtn}>
-              Open full page
-            </a>
-          ) : null}
           {downloadUrl ? (
             <a href={downloadUrl} style={styles.downloadBtn}>
               Download PDF
@@ -82,7 +73,7 @@ export default function ReportViewer() {
           <div style={styles.empty}>No report available</div>
         ) : isPdf ? (
           <>
-            <iframe title={title} src={embeddedPdfUrl} style={styles.viewer} />
+            <iframe title={title} src={viewerUrl} style={styles.viewer} />
             <div style={styles.helperText}>
               The report is shown here for reading. Download only if you want to save a copy.
             </div>
@@ -151,20 +142,10 @@ const styles = {
     fontSize: "24px",
     cursor: "pointer",
   },
-  openBtn: {
-    padding: "10px 14px",
-    borderRadius: "14px",
-    background: "rgba(255,255,255,0.14)",
-    border: "1px solid rgba(255,255,255,0.2)",
-    color: "white",
-    textDecoration: "none",
-    fontWeight: "700",
-    whiteSpace: "nowrap",
-  },
   downloadBtn: {
     padding: "10px 14px",
     borderRadius: "14px",
-    background: "rgba(0,0,0,0.14)",
+    background: "rgba(255,255,255,0.14)",
     border: "1px solid rgba(255,255,255,0.25)",
     color: "white",
     textDecoration: "none",
