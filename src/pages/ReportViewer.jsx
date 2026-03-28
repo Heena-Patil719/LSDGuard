@@ -31,7 +31,7 @@ export default function ReportViewer() {
     }
 
     const viewerUrl = isPdf
-      ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(reportUrl)}`
+      ? `https://mozilla.github.io/pdf.js/web/viewer.html?file=${encodeURIComponent(reportUrl)}`
       : reportUrl;
 
     return {
@@ -68,7 +68,7 @@ export default function ReportViewer() {
           <>
             <iframe title={title} src={viewerUrl} style={styles.viewer} />
             <div style={styles.helperText}>
-              The report opens here for reading first. Use "Open in new tab" only if you need the original file.
+              If the PDF still does not appear, tap "Open in new tab" once. The report file itself is saved correctly.
             </div>
           </>
         ) : (
