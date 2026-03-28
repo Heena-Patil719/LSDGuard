@@ -22,6 +22,7 @@ import ScanResult from "./pages/ScanResult";   // ← ADDED
 import CowsPage from "./pages/CowsPage";
 import CowDetails from "./pages/CowDetails";
 import CowReports from "./pages/CowReports";
+import ReportViewer from "./pages/ReportViewer";
 import DiseaseInfo from "./pages/DiseaseInfo";
 import EditProfile from "./pages/EditProfile";
 import VaccinationTracker from "./pages/VaccinationTracker";
@@ -195,6 +196,7 @@ function AppRoutes({ setTheme }) {
       <Route path="/cows" element={<CowsPage />} />
       <Route path="/cow/:id" element={<CowDetails />} />
       <Route path="/cow/:id/reports" element={<CowReports />} />
+      <Route path="/report-viewer" element={<ReportViewer />} />
       <Route path="/disease-info" element={<DiseaseInfo />} />
       <Route path="/edit-profile" element={<EditProfile />} />
       <Route path="/vaccination" element={<VaccinationTracker />} />

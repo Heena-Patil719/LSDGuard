@@ -18,6 +18,14 @@ const getDisplayFileName = (value) => {
   return value;
 };
 
+const openReportViewer = (navigate, url, title) => {
+  navigate(
+    `/report-viewer?url=${encodeURIComponent(url)}&title=${encodeURIComponent(
+      title || "Report",
+    )}`,
+  );
+};
+
 export default function CowReports() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -148,10 +156,10 @@ export default function CowReports() {
         ),
       );
 
-      window.open(
+      openReportViewer(
+        navigate,
         getUploadedFileUrl(reportFile),
-        "_blank",
-        "noopener,noreferrer",
+        `${displayName} report`,
       );
     } catch (err) {
       console.error(err);
@@ -205,10 +213,16 @@ export default function CowReports() {
                 </div>
                 <div style={styles.rowActions}>
                   <a
-                    href={getUploadedFileUrl(file)}
-                    target="_blank"
-                    rel="noreferrer"
+                    href="#"
                     style={styles.docBtn}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openReportViewer(
+                        navigate,
+                        getUploadedFileUrl(file),
+                        getDisplayFileName(file),
+                      );
+                    }}
                   >
                     {t("cowDetails.viewReport")}
                   </a>

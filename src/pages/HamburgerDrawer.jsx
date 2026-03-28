@@ -305,7 +305,7 @@ const styles = {
     display: "flex",
     justifyContent: "center",
     alignItems: "flex-start",
-    paddingTop: "36px",
+    paddingTop: "18px",
     zIndex: 2000,
   },
 
