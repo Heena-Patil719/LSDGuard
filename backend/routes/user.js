@@ -11,27 +11,41 @@ const uploadToCloudinary = require("../utils/uploadToCloudinary");
 const upload = multer({ storage: multer.memoryStorage() });
 
 const geocodeCache = {};
-async function geocodeLocation(locationString) {
+async function resolveLocationDetails(locationString) {
   if (!locationString) return null;
   if (geocodeCache[locationString]) return geocodeCache[locationString];
   try {
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(locationString)}&format=json&limit=1`;
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(locationString)}&format=json&limit=1&addressdetails=1`;
     const { data } = await axios.get(url, {
       headers: { "User-Agent": "LSD-Outbreak-App/1.0" },
       timeout: 5000,
     });
     if (data && data.length > 0) {
-      const coords = {
+      const details = {
         lat: parseFloat(data[0].lat),
         lng: parseFloat(data[0].lon),
+        state:
+          data[0].address?.state ||
+          data[0].address?.state_district ||
+          data[0].address?.region ||
+          "",
       };
-      geocodeCache[locationString] = coords;
-      return coords;
+      geocodeCache[locationString] = details;
+      return details;
     }
   } catch (err) {
     console.error("Geocode error for:", locationString, err.message);
   }
   return null;
+}
+
+async function geocodeLocation(locationString) {
+  const details = await resolveLocationDetails(locationString);
+  if (!details) return null;
+  return {
+    lat: details.lat,
+    lng: details.lng,
+  };
 }
 
 router.get("/outbreak-data", async (req, res) => {
@@ -168,27 +182,26 @@ router.get("/public-stats", async (_req, res) => {
       User.find({ location: { $exists: true, $ne: "" } }).select("location"),
     ]);
 
-    const states = new Set();
+    const uniqueLocations = [...new Set(
+      usersWithLocation
+        .map((user) => String(user.location || "").trim())
+        .filter(Boolean),
+    )];
 
-    usersWithLocation.forEach((user) => {
-      const location = String(user.location || "").trim();
-      if (!location) return;
+    const resolvedLocations = await Promise.all(
+      uniqueLocations.map((location) => resolveLocationDetails(location)),
+    );
 
-      const parts = location
-        .split(",")
-        .map((part) => part.trim())
-        .filter(Boolean);
-
-      const stateCandidate = parts[parts.length - 1];
-      if (stateCandidate) {
-        states.add(stateCandidate.toLowerCase());
-      }
-    });
+    const states = new Set(
+      resolvedLocations
+        .map((details) => String(details?.state || "").trim().toLowerCase())
+        .filter(Boolean),
+    );
 
     res.json({
       farmers: farmerCount,
       scans: scanCount,
-      states: states.size,
+      states: states.size || (farmerCount > 0 ? 1 : 0),
       accuracy: 95,
     });
   } catch (err) {
