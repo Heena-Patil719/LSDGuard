@@ -160,6 +160,43 @@ router.get("/outbreak-data", async (req, res) => {
   }
 });
 
+router.get("/public-stats", async (_req, res) => {
+  try {
+    const [farmerCount, scanCount, usersWithLocation] = await Promise.all([
+      User.countDocuments({ role: "Farmer" }),
+      Scan.countDocuments({}),
+      User.find({ location: { $exists: true, $ne: "" } }).select("location"),
+    ]);
+
+    const states = new Set();
+
+    usersWithLocation.forEach((user) => {
+      const location = String(user.location || "").trim();
+      if (!location) return;
+
+      const parts = location
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      const stateCandidate = parts[parts.length - 1];
+      if (stateCandidate) {
+        states.add(stateCandidate.toLowerCase());
+      }
+    });
+
+    res.json({
+      farmers: farmerCount,
+      scans: scanCount,
+      states: states.size,
+      accuracy: 95,
+    });
+  } catch (err) {
+    console.error("public-stats error:", err);
+    res.status(500).json({ message: "Failed to fetch public stats" });
+  }
+});
+
 router.post("/save-location", async (req, res) => {
   try {
     const { userId, lat, lng } = req.body;

@@ -16,6 +16,12 @@ import { apiBase } from "../utils/api";
 
 export default function Signup() {
   const { t } = useLanguage();
+  const [stats, setStats] = useState({
+    farmers: "10K+",
+    scans: "1.2L+",
+    states: "18",
+    accuracy: "95%",
+  });
   const [form, setForm] = useState({
     name: "",
     mobile: "",
@@ -117,6 +123,41 @@ export default function Signup() {
     navigator.geolocation.getCurrentPosition((pos) => {
       console.log("GPS:", pos.coords.latitude, pos.coords.longitude);
     });
+  }, []);
+
+  useEffect(() => {
+    const formatCount = (value) => {
+      const count = Number(value || 0);
+      if (!Number.isFinite(count)) return "0";
+      if (count >= 100000) {
+        return `${(count / 100000).toFixed(1).replace(/\.0$/, "")}L+`;
+      }
+      if (count >= 1000) {
+        return `${(count / 1000).toFixed(1).replace(/\.0$/, "")}K+`;
+      }
+      return String(count);
+    };
+
+    const loadPublicStats = async () => {
+      try {
+        const response = await fetch(`${apiBase}/user/public-stats`);
+        if (!response.ok) {
+          throw new Error("Failed to load public stats");
+        }
+
+        const data = await response.json();
+        setStats({
+          farmers: formatCount(data.farmers),
+          scans: formatCount(data.scans),
+          states: String(Number(data.states || 0)),
+          accuracy: `${Number(data.accuracy || 95)}%`,
+        });
+      } catch (error) {
+        console.error("Signup public stats error:", error);
+      }
+    };
+
+    loadPublicStats();
   }, []);
 
   /* ================= GOOGLE REDIRECT ================= */
@@ -317,10 +358,10 @@ export default function Signup() {
           </div>
 
           <div className="auth-metric-grid">
-            <div><strong>10K+</strong><span>{t("auth.farmers")}</span></div>
-            <div><strong>1.2L+</strong><span>{t("auth.scans")}</span></div>
-            <div><strong>18</strong><span>{t("auth.states")}</span></div>
-            <div><strong>95%</strong><span>{t("auth.accuracy")}</span></div>
+            <div><strong>{stats.farmers}</strong><span>{t("auth.farmers")}</span></div>
+            <div><strong>{stats.scans}</strong><span>{t("auth.scans")}</span></div>
+            <div><strong>{stats.states}</strong><span>{t("auth.states")}</span></div>
+            <div><strong>{stats.accuracy}</strong><span>{t("auth.accuracy")}</span></div>
           </div>
         </div>
 
