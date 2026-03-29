@@ -1,10 +1,13 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { apiBase } from "../utils/api";
 
 export default function ReportViewer() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [embeddedPdfUrl, setEmbeddedPdfUrl] = useState("");
+  const [pdfError, setPdfError] = useState("");
+  const [pdfLoading, setPdfLoading] = useState(false);
 
   const { reportUrl, title, isPdf, fileLabel, viewerUrl, downloadUrl } = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -48,6 +51,57 @@ export default function ReportViewer() {
     };
   }, [location.search]);
 
+  useEffect(() => {
+    if (!isPdf || !viewerUrl) {
+      setEmbeddedPdfUrl("");
+      setPdfError("");
+      setPdfLoading(false);
+      return undefined;
+    }
+
+    let objectUrl = "";
+    let cancelled = false;
+
+    const loadPdf = async () => {
+      setPdfLoading(true);
+      setPdfError("");
+
+      try {
+        const response = await fetch(viewerUrl);
+        if (!response.ok) {
+          throw new Error("Could not load PDF");
+        }
+
+        const blob = await response.blob();
+        objectUrl = URL.createObjectURL(
+          blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" }),
+        );
+
+        if (!cancelled) {
+          setEmbeddedPdfUrl(objectUrl);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPdfError(err.message || "Could not load PDF");
+          setEmbeddedPdfUrl("");
+        }
+      } finally {
+        if (!cancelled) {
+          setPdfLoading(false);
+        }
+      }
+    };
+
+    loadPdf();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [isPdf, viewerUrl]);
+
   return (
     <div style={styles.page}>
       <div style={styles.header}>
@@ -73,7 +127,15 @@ export default function ReportViewer() {
           <div style={styles.empty}>No report available</div>
         ) : isPdf ? (
           <>
-            <iframe title={title} src={viewerUrl} style={styles.viewer} />
+            {pdfLoading ? (
+              <div style={styles.status}>Loading PDF...</div>
+            ) : pdfError ? (
+              <div style={styles.status}>{pdfError}</div>
+            ) : embeddedPdfUrl ? (
+              <iframe title={title} src={embeddedPdfUrl} style={styles.viewer} />
+            ) : (
+              <div style={styles.status}>Preparing PDF...</div>
+            )}
             <div style={styles.helperText}>
               The report is shown here for reading. Download only if you want to save a copy.
             </div>
@@ -178,6 +240,17 @@ const styles = {
     padding: "24px",
     color: "var(--text-secondary)",
     textAlign: "center",
+  },
+  status: {
+    minHeight: "calc(100vh - 230px)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "24px",
+    textAlign: "center",
+    color: "var(--text-secondary)",
+    background: "white",
+    fontWeight: "600",
   },
   helperText: {
     padding: "12px 16px",
