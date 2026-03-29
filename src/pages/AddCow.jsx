@@ -4,6 +4,31 @@ import Swal from "sweetalert2";
 import { useLanguage } from "../context/useLanguage";
 import { apiBase } from "../utils/api";
 
+const addOneYear = (dateValue) => {
+  if (!dateValue) return "";
+  const next = new Date(`${dateValue}T00:00:00`);
+  if (Number.isNaN(next.getTime())) return "";
+  next.setFullYear(next.getFullYear() + 1);
+  return next.toISOString().slice(0, 10);
+};
+
+const getVaccinationStatus = (nextDueDate) => {
+  if (!nextDueDate) return { label: "No vaccination record yet", tone: "neutral" };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const nextDue = new Date(`${nextDueDate}T00:00:00`);
+  if (Number.isNaN(nextDue.getTime())) {
+    return { label: "No vaccination record yet", tone: "neutral" };
+  }
+
+  const diffDays = Math.ceil((nextDue.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return { label: "Overdue", tone: "danger" };
+  if (diffDays <= 30) return { label: "Due soon", tone: "warn" };
+  return { label: "Up to date", tone: "success" };
+};
+
 export default function AddCow() {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -15,16 +40,16 @@ export default function AddCow() {
 
   // Missed/overdue slots
   const [vaccinationSlots, setVaccinationSlots] = useState([]);
-  // Upcoming/planned slots
-  const [toBeDoneSlots, setToBeDoneSlots] = useState([]);
 
   const [form, setForm] = useState({
     cowName: "",
     dateOfBirth: "",
     milkProduction: "",
-    vaccinationsDone: "",
     vaccinationsPending: "",
-    vaccinationsToBeDone: "",
+    lastVaccinationDate: "",
+    nextVaccinationDate: "",
+    nextVaccinationTime: "",
+    nextVaccinationDoctor: "",
     pendingVaccinationDate: "",
     pendingVaccinationDoctor: "",
   });
@@ -59,31 +84,17 @@ export default function AddCow() {
     );
   };
 
-  const handleToBeDoneChange = (e) => {
-    const raw = e.target.value;
-    const count = Math.max(0, Number(raw || 0));
-    setForm((prev) => ({ ...prev, vaccinationsToBeDone: raw }));
-    setToBeDoneSlots((prev) => {
-      if (count === 0) return [];
-      if (count > prev.length) {
-        const extras = Array.from({ length: count - prev.length }, () => ({ date: "", time: "", doctor: "" }));
-        return [...prev, ...extras];
-      }
-      return prev.slice(0, count);
-    });
-  };
-
-  const updateToBeDoneSlot = (index, field, value) => {
-    setToBeDoneSlots((prev) =>
-      prev.map((slot, i) => (i === index ? { ...slot, [field]: value } : slot))
-    );
-  };
-
   const handleSubmit = async () => {
     if (loading) return;
 
     const user = JSON.parse(localStorage.getItem("user"));
     const pendingCount = Number(form.vaccinationsPending || 0);
+    const hasNextVaccination =
+      Boolean(
+        form.nextVaccinationDate ||
+        form.nextVaccinationTime ||
+        form.nextVaccinationDoctor.trim(),
+      );
 
     if (!user) {
       alert(t("addCow.userNotLoggedIn"));
@@ -125,6 +136,27 @@ export default function AddCow() {
       }
     }
 
+    if (hasNextVaccination) {
+      if (!form.nextVaccinationDate || !form.nextVaccinationTime) {
+        Swal.fire({
+          icon: "warning",
+          title: t("addCow.pendingDateRequiredTitle"),
+          text: "Please fill the date and time for the next vaccination.",
+          confirmButtonColor: "#2fb765",
+        });
+        return;
+      }
+      if (!form.nextVaccinationDoctor.trim()) {
+        Swal.fire({
+          icon: "warning",
+          title: t("addCow.doctorRequiredTitle"),
+          text: "Please fill the doctor name for the next vaccination.",
+          confirmButtonColor: "#2fb765",
+        });
+        return;
+      }
+    }
+
     setLoading(true);
 
     const formData = new FormData();
@@ -133,9 +165,12 @@ export default function AddCow() {
     formData.append("gender", gender);
     formData.append("milkProduction", gender === "Female" ? Number(form.milkProduction) : 0);
     formData.append("dateOfBirth", form.dateOfBirth);
-    formData.append("vaccinationsDone", form.vaccinationsDone);
-    formData.append("vaccinationsPending", form.vaccinationsPending);
-    formData.append("vaccinationsToBeDone", form.vaccinationsToBeDone || "0");
+    formData.append("vaccinationsDone", form.lastVaccinationDate ? "1" : "0");
+    formData.append(
+      "vaccinationsPending",
+      String(pendingCount + (hasNextVaccination ? 1 : 0)),
+    );
+    formData.append("vaccinationsToBeDone", hasNextVaccination ? "1" : "0");
 
     // Send first slot into legacy fields so backend stays unchanged
     if (pendingCount > 0 && vaccinationSlots.length > 0) {
@@ -156,13 +191,15 @@ export default function AddCow() {
       completed: false,
     }));
 
-    const normalizedUpcomingSlots = toBeDoneSlots.map((slot) => ({
-      date: slot.date || "",
-      time: slot.time || "",
-      doctor: (slot.doctor || "").trim(),
-      kind: "upcoming",
-      completed: false,
-    }));
+    const normalizedUpcomingSlots = hasNextVaccination
+      ? [{
+          date: form.nextVaccinationDate || "",
+          time: form.nextVaccinationTime || "",
+          doctor: form.nextVaccinationDoctor.trim(),
+          kind: "upcoming",
+          completed: false,
+        }]
+      : [];
 
     formData.append(
       "vaccinationSlots",
@@ -228,7 +265,10 @@ export default function AddCow() {
   };
 
   const pendingCount = Number(form.vaccinationsPending || 0);
-  const toBeDoneCount = Number(form.vaccinationsToBeDone || 0);
+  const toBeDoneCount = 0;
+  const toBeDoneSlots = [];
+  const nextDueDate = addOneYear(form.lastVaccinationDate);
+  const vaccinationStatus = getVaccinationStatus(nextDueDate);
 
   return (
     <div style={styles.container}>
@@ -319,40 +359,83 @@ export default function AddCow() {
         </div>
 
         {/* ── STEP 3 · Vaccination History ── */}
-        <StepLabel number="3" title="Lumpy Skin Disease Vaccination History" />
+        <StepLabel number="3" title="Vaccination Status" />
 
         {/* --- A. Vaccinations Done --- */}
         <div style={styles.card}>
-          <p style={styles.label}>Has this cow received LSD vaccination before?</p>
+          <p style={styles.label}>Last Vaccination Date</p>
           <p style={styles.subText}>
-            Enter how many Lumpy Skin Disease vaccine doses this cow has already received. Use 0 if the cow has never been vaccinated for LSD before.
+            Select the most recent LSD vaccination date. The next due date is calculated automatically after one year.
           </p>
           <input
-            type="number"
-            min="0"
-            placeholder="e.g. 0 if never vaccinated, 1 if vaccinated once"
+            type="date"
             style={styles.input}
-            value={form.vaccinationsDone}
-            onChange={(e) => setForm({ ...form, vaccinationsDone: e.target.value })}
+            value={form.lastVaccinationDate}
+            onChange={(e) => setForm({ ...form, lastVaccinationDate: e.target.value })}
           />
+          <div style={styles.statusGrid}>
+            <div style={styles.statusItem}>
+              <span style={styles.fieldLabel}>Next Vaccination Due</span>
+              <div style={styles.statusValue}>{nextDueDate || "Not available yet"}</div>
+            </div>
+            <div style={styles.statusItem}>
+              <span style={styles.fieldLabel}>Status</span>
+              <div
+                style={{
+                  ...styles.statusBadge,
+                  ...(vaccinationStatus.tone === "success"
+                    ? styles.statusBadgeSuccess
+                    : vaccinationStatus.tone === "warn"
+                      ? styles.statusBadgeWarn
+                      : vaccinationStatus.tone === "danger"
+                        ? styles.statusBadgeDanger
+                        : styles.statusBadgeNeutral),
+                }}
+              >
+                {vaccinationStatus.label}
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* ── STEP 4 · Vaccinations To Be Done (Upcoming) ── */}
-        <StepLabel number="4" title="Upcoming LSD Vaccinations" />
+        <StepLabel number="4" title="Schedule Next Vaccination" />
 
         <div style={styles.card}>
-          <p style={styles.label}>How many LSD vaccinations are planned next?</p>
+          <p style={styles.label}>Set the next vaccination appointment</p>
           <p style={styles.subText}>
-            Add future Lumpy Skin Disease vaccination doses that are already planned. A schedule card will appear for each one.
+            Keep one yearly vaccination schedule with date, time, and doctor name.
           </p>
-          <input
-            type="number"
-            min="0"
-            placeholder="e.g. 2"
-            style={styles.input}
-            value={form.vaccinationsToBeDone}
-            onChange={handleToBeDoneChange}
-          />
+          <div style={styles.slotRow}>
+            <div style={styles.slotField}>
+              <label style={styles.fieldLabel}>Date</label>
+              <input
+                type="date"
+                style={styles.input}
+                value={form.nextVaccinationDate}
+                onChange={(e) => setForm({ ...form, nextVaccinationDate: e.target.value })}
+              />
+            </div>
+            <div style={styles.slotField}>
+              <label style={styles.fieldLabel}>Time</label>
+              <input
+                type="time"
+                style={styles.input}
+                value={form.nextVaccinationTime}
+                onChange={(e) => setForm({ ...form, nextVaccinationTime: e.target.value })}
+              />
+            </div>
+          </div>
+          <div style={styles.pendingFieldGroup}>
+            <label style={styles.fieldLabel}>Doctor Name</label>
+            <input
+              type="text"
+              placeholder="e.g. Dr. Sharma"
+              style={styles.input}
+              value={form.nextVaccinationDoctor}
+              onChange={(e) => setForm({ ...form, nextVaccinationDoctor: e.target.value })}
+            />
+          </div>
           {toBeDoneCount > 0 && (
             <div style={styles.slotCountBadge}>
               📅 {toBeDoneCount} upcoming vaccination card{toBeDoneCount > 1 ? "s" : ""} — fill details below ↓
@@ -401,12 +484,12 @@ export default function AddCow() {
         ))}
 
         {/* ── STEP 5 · Pending Vaccinations (Missed / Overdue) ── */}
-        <StepLabel number="5" title="Pending LSD Vaccinations (Missed)" />
+        <StepLabel number="5" title="Missed Vaccination" />
 
         <div style={styles.card}>
-          <p style={styles.label}>How many LSD vaccinations were missed or are overdue?</p>
+          <p style={styles.label}>Missed last vaccination? Enter count</p>
           <p style={styles.subText}>
-            Enter missed or overdue Lumpy Skin Disease vaccine doses. These need to be rescheduled.
+            Add only missed or overdue vaccination entries here. Leave it as 0 if there are none.
           </p>
           <input
             type="number"
@@ -623,6 +706,51 @@ const styles = {
   label: { margin: "0 0 10px", fontWeight: "700", fontSize: "14px", color: "var(--text)" },
   subText: { fontSize: "12px", color: "var(--text-secondary)", marginBottom: "10px" },
   fieldLabel: { display: "block", marginBottom: "8px", fontSize: "12px", fontWeight: "700", color: "var(--text-secondary)" },
+  statusGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+    gap: "12px",
+    marginTop: "14px",
+  },
+  statusItem: {
+    padding: "14px",
+    borderRadius: "16px",
+    background: "var(--background)",
+    border: "1px solid var(--app-border)",
+  },
+  statusValue: {
+    fontSize: "14px",
+    fontWeight: "700",
+    color: "var(--text)",
+  },
+  statusBadge: {
+    display: "inline-flex",
+    alignItems: "center",
+    padding: "8px 12px",
+    borderRadius: "999px",
+    fontSize: "13px",
+    fontWeight: "700",
+  },
+  statusBadgeSuccess: {
+    background: "var(--success-soft)",
+    color: "var(--success-text)",
+    border: "1px solid var(--success-border)",
+  },
+  statusBadgeWarn: {
+    background: "var(--warning-soft)",
+    color: "var(--warning-text)",
+    border: "1px solid var(--warning-border)",
+  },
+  statusBadgeDanger: {
+    background: "#fef2f2",
+    color: "#b91c1c",
+    border: "1px solid #fecaca",
+  },
+  statusBadgeNeutral: {
+    background: "var(--surface-soft)",
+    color: "var(--text-secondary)",
+    border: "1px solid var(--app-border)",
+  },
   input: {
     width: "100%",
     boxSizing: "border-box",
