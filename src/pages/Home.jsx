@@ -41,6 +41,7 @@ export default function Home({ setTheme }) {
   const parsedUser = storedUser ? JSON.parse(storedUser) : null;
   const [user, setUser] = useState(parsedUser);
   const [cows, setCows] = useState([]);
+  const [allCowScans, setAllCowScans] = useState([]);
   const [selectedCow, setSelectedCow] = useState(null);
   const [selectedCowScans, setSelectedCowScans] = useState([]);
   const [cowImageBroken, setCowImageBroken] = useState(false);
@@ -216,6 +217,42 @@ export default function Home({ setTheme }) {
     };
   }, [selectedCow?._id]);
 
+  useEffect(() => {
+    if (!cows.length) {
+      setAllCowScans([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    Promise.all(
+      cows.map(async (cow) => {
+        try {
+          const scans = await getCowScans(cow._id);
+          return Array.isArray(scans)
+            ? scans.map((scan) => ({ ...scan, cowId: scan.cowId || cow._id }))
+            : [];
+        } catch (_err) {
+          return [];
+        }
+      }),
+    )
+      .then((scanGroups) => {
+        if (!cancelled) {
+          setAllCowScans(scanGroups.flat());
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAllCowScans([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cows]);
+
   const totalCows = cows.length;
   const vaccinatedCount = cows.reduce(
     (sum, cow) => sum + Number(cow.vaccinationsDone || 0),
@@ -229,7 +266,7 @@ export default function Home({ setTheme }) {
   const weeklyScans = selectedCow
     ? selectedCowScans.filter((scan) => isWithinLastDays(scan?.createdAt, 7)).length
     : 0;
-  const healthScore = Math.max(72, Math.min(96, 82 + totalCows * 2));
+  const healthScore = getUserHealthScore(cows, allCowScans);
   const selectedCowWeeklyActivity = selectedCow
     ? buildWeeklyActivity(selectedCow, selectedCowScans)
     : [];
@@ -1107,6 +1144,47 @@ function getFallbackScore(cow) {
 
   return clamp(score, 40, 90);
 }
+
+function getUserHealthScore(cows, scans) {
+  if (!Array.isArray(cows) || cows.length === 0) {
+    return 0;
+  }
+
+  const latestScanByCowId = new Map();
+
+  (Array.isArray(scans) ? scans : []).forEach((scan) => {
+    const cowId = String(scan?.cowId || "");
+    const createdAt = new Date(scan?.createdAt || 0).getTime();
+
+    if (!cowId || Number.isNaN(createdAt)) {
+      return;
+    }
+
+    const previous = latestScanByCowId.get(cowId);
+    const previousTime = previous
+      ? new Date(previous.createdAt || 0).getTime()
+      : -Infinity;
+
+    if (!previous || createdAt > previousTime) {
+      latestScanByCowId.set(cowId, scan);
+    }
+  });
+
+  const latestScores = cows
+    .map((cow) => latestScanByCowId.get(String(cow._id)))
+    .filter(Boolean)
+    .map((scan) => getHealthScanScore(scan));
+
+  if (latestScores.length === 0) {
+    return 0;
+  }
+
+  return Math.round(
+    latestScores.reduce((sum, score) => sum + Number(score || 0), 0) /
+      latestScores.length,
+  );
+}
+
 function getMilkScore(cow, scan) {
   const baseline = Number(cow?.milkProduction || 0);
   if (baseline <= 0) return 82;
