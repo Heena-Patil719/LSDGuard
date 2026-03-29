@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { useResolvedImage } from "../hooks/useResolvedImage";
 import { getCowScans } from "../services/api";
 import { apiBase } from "../utils/api";
 import { getUploadedFileUrl } from "../utils/image";
@@ -273,16 +274,15 @@ export default function PastHistory() {
                 {t("home.openResult", "Open result")}
               </button>
               <div style={styles.thumbs}>
-                {["side","neck","back"].map((part)=> {
+                {["side", "neck", "back"].map((part) => {
                   const f = scan[part];
-                  if(!f) return null;
+                  if (!f) return null;
                   return (
-                    <img
+                    <HistoryThumb
                       key={part}
-                      src={getUploadedFileUrl(f)}
+                      file={f}
                       alt={part}
-                      style={styles.thumb}
-                      onClick={() => setPreviewImage(getUploadedFileUrl(f))}
+                      onOpen={setPreviewImage}
                     />
                   );
                 })}
@@ -316,6 +316,32 @@ export default function PastHistory() {
   );
 }
 
+function HistoryThumb({ file, alt, onOpen }) {
+  const resolvedSrc = useResolvedImage(getUploadedFileUrl(file));
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    setHidden(false);
+  }, [file]);
+
+  if (!file || hidden || !resolvedSrc) return null;
+
+  return (
+    <button
+      type="button"
+      style={styles.thumbButton}
+      onClick={() => onOpen(resolvedSrc)}
+    >
+      <img
+        src={resolvedSrc}
+        alt={alt}
+        style={styles.thumb}
+        onError={() => setHidden(true)}
+      />
+    </button>
+  );
+}
+
 const styles = {
   page:{padding:"16px",background:"var(--background)",color:"var(--text)",minHeight:"100vh",fontFamily:"Georgia, 'Times New Roman', serif"},
   header:{background:"linear-gradient(135deg, #218a4d 0%, #39b86b 100%)",color:"white",borderRadius:"24px",padding:"16px",display:"flex",gap:"12px",alignItems:"center",marginBottom:"14px"},
@@ -346,6 +372,7 @@ const styles = {
   outlineBtn:{padding:"8px 12px",borderRadius:"10px",border:"1px solid var(--app-border)",background:"var(--background)",color:"var(--text)",fontWeight:"700",fontSize:"12px",cursor:"pointer"},
   muted:{color:"var(--text-secondary)",fontSize:"12px"},
   thumbs:{display:"flex",gap:"8px"},
+  thumbButton:{padding:0,border:"none",background:"transparent",cursor:"zoom-in"},
   thumb:{width:"70px",height:"60px",objectFit:"cover",borderRadius:"8px",border:"1px solid var(--app-border)"},
   empty:{padding:"14px",borderRadius:"14px",border:"1px dashed var(--app-border)",color:"var(--text-secondary)",textAlign:"center",display:"grid",gap:"10px",justifyItems:"center"},
   emptyTitle:{fontWeight:"700",color:"var(--text)"},

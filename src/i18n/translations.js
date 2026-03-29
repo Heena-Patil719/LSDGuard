@@ -2,12 +2,10 @@
   { code: "en", label: "English" },
   { code: "hi", label: "Hindi" },
   { code: "mr", label: "Marathi" },
-  { code: "te", label: "Telugu" },
-  { code: "ta", label: "Tamil" },
 ];
 
 const english = {
-  language: { select: "Select Language", current: "Current language", saveHint: "Choose the language you are comfortable reading.", changed: "Language updated across the app.", names: { en: "English", hi: "Hindi", mr: "Marathi", te: "Telugu", ta: "Tamil" } },
+  language: { select: "Select Language", current: "Current language", saveHint: "Choose the language you are comfortable reading.", changed: "Language updated across the app.", names: { en: "English", hi: "Hindi", mr: "Marathi" } },
   common: { cancel: "Cancel", close: "Close", edit: "Edit", farmerProfile: "Farmer Profile", logout: "Logout", signIn: "Sign In", getStarted: "Get Started", save: "Save", delete: "Delete", loading: "Loading...", back: "Back", optional: "Optional", ok: "OK", male: "Male", female: "Female", all: "All", total: "Total", owner: "Owner", age: "Age", village: "Village", role: "Role", month: "Month", year: "Year", report: "Report", cow: "Cow", cowInitial: "C" },
   menu: { healthMonitoring: "Health Monitoring", vaccinationTracker: "Vaccination Tracker", diseaseInformation: "Disease Information", notifications: "Notifications", settings: "Settings", appearance: "Appearance", language: "Language", privacy: "Privacy & Data", help: "Help & Support", scannerHelp: "How to use scanner", contactSupport: "Contact Support", about: "About LSDGuard", selectTheme: "Select Theme", lightTheme: "Light Theme", darkTheme: "Dark Theme" },
   landing: {
@@ -68,7 +66,7 @@ const english = {
 };
 
 const hindi = {
-  language: { select: "भाषा चुनें", current: "वर्तमान भाषा", saveHint: "वह भाषा चुनें जिसमें पढ़ना आपके लिए आसान हो।", changed: "पूरे ऐप में भाषा बदल दी गई है।", names: { en: "अंग्रेज़ी", hi: "हिंदी", mr: "मराठी", te: "तेलुगु", ta: "तमिल" } },
+  language: { select: "भाषा चुनें", current: "वर्तमान भाषा", saveHint: "वह भाषा चुनें जिसमें पढ़ना आपके लिए आसान हो।", changed: "पूरे ऐप में भाषा बदल दी गई है।", names: { en: "अंग्रेज़ी", hi: "हिंदी", mr: "मराठी" } },
   common: { cancel: "रद्द करें", close: "बंद करें", edit: "संपादित करें", farmerProfile: "किसान प्रोफ़ाइल", logout: "लॉग आउट", signIn: "साइन इन", getStarted: "शुरू करें", save: "सहेजें", delete: "हटाएं", loading: "लोड हो रहा है...", back: "वापस", optional: "वैकल्पिक", ok: "ठीक है", male: "नर", female: "मादा", all: "सभी", total: "कुल", owner: "मालिक", age: "उम्र", village: "गांव", role: "भूमिका", month: "महीना", year: "वर्ष", report: "रिपोर्ट", cow: "गाय", cowInitial: "ग" },
   menu: { healthMonitoring: "स्वास्थ्य निगरानी", vaccinationTracker: "टीकाकरण ट्रैकर", diseaseInformation: "रोग जानकारी", notifications: "सूचनाएं", settings: "सेटिंग्स", appearance: "रूप", language: "भाषा", privacy: "गोपनीयता और डेटा", help: "मदद और सहायता", scannerHelp: "स्कैनर कैसे उपयोग करें", contactSupport: "सहायता से संपर्क करें", about: "LSDGuard के बारे में", selectTheme: "थीम चुनें", lightTheme: "लाइट थीम", darkTheme: "डार्क थीम" },
   landing: {
@@ -129,7 +127,7 @@ const hindi = {
 };
 
 const marathi = {
-  language: { select: "भाषा निवडा", current: "सध्याची भाषा", saveHint: "ज्या भाषेत वाचणे सोपे आहे ती निवडा.", changed: "अ‍ॅपची भाषा अद्ययावत केली.", names: { en: "इंग्रजी", hi: "हिंदी", mr: "मराठी", te: "तेलुगू", ta: "तमिळ" } },
+  language: { select: "भाषा निवडा", current: "सध्याची भाषा", saveHint: "ज्या भाषेत वाचणे सोपे आहे ती निवडा.", changed: "अ‍ॅपची भाषा अद्ययावत केली.", names: { en: "इंग्रजी", hi: "हिंदी", mr: "मराठी" } },
   common: { cancel: "रद्द करा", close: "बंद करा", edit: "संपादित करा", farmerProfile: "शेतकरी प्रोफाइल", logout: "लॉग आउट", signIn: "साइन इन", getStarted: "सुरू करा", save: "जतन करा", delete: "हटवा", loading: "लोड होत आहे...", back: "मागे", optional: "ऐच्छिक", ok: "ठीक आहे", male: "नर", female: "मादी", all: "सर्व", total: "एकूण", owner: "मालक", age: "वय", village: "गाव", role: "भूमिका", month: "महिना", year: "वर्ष", report: "अहवाल", cow: "गाय", cowInitial: "ग" },
   menu: { healthMonitoring: "आरोग्य निरीक्षण", vaccinationTracker: "लसीकरण ट्रॅकर", diseaseInformation: "रोग माहिती", notifications: "सूचना", settings: "सेटिंग्स", appearance: "दृश्य", language: "भाषा", privacy: "गोपनीयता व डेटा", help: "मदत व समर्थन", scannerHelp: "स्कॅनर कसा वापरायचा", contactSupport: "सपोर्टशी संपर्क", about: "LSDGuard बद्दल", selectTheme: "थीम निवडा", lightTheme: "लाइट थीम", darkTheme: "डार्क थीम" },
   home: { brandSub: "स्मार्ट कळप निरीक्षण", welcomePill: "निरोगी कळप, स्मार्ट निर्णय", welcomeBack: "परत स्वागत आहे", heroText: "एकाच डॅशबोर्डवरून स्कॅन, लसीकरण प्रगती आणि पशू आरोग्य ट्रॅक करा.", healthScore: "आरोग्य गुण", registeredCows: "नोंदणीकृत गायी", femaleCows: "मादी गायी", dailySpotlight: "दैनिक ठळक बाब", stableToday: "आज कळप स्थिर आहे", vaccinationTracked: "लसीकरण नोंदी तुमच्या कळपात ट्रॅक केल्या.", addFirstCow: "आरोग्य ट्रॅकिंग आणि अलर्ट सुरू करण्यासाठी तुमची पहिली गाय जोडा.", score: "गुण", weeklyScans: "साप्ताहिक स्कॅन", latestActivity: "नवीनतम क्रिया", vaccinations: "लसीकरण", completedShots: "पूर्ण झाले", pending: "प्रलंबित", needAttention: "लक्ष्य हवे", healthOverview: "आरोग्य आढावा", selectCowTitle: "तपशील पाहण्यासाठी गाय निवडा", selectCow: "गाय निवडा", stable: "स्थिर", managedBy: "प्रभारी", milkPerDay: "दूध / दिवस", vaccinated: "लस दिली", careTimeline: "काळजी टाइमलाइन", dateOfBirth: "जन्मतारीख", addedOn: "जोडले", lastUpdated: "शेवटचे अद्यतन", na: "उपलब्ध नाही", noCowSelected: "अजून गाय निवडली नाही", noCowSelectedText: "सूचीतील गाय निवडा किंवा नवीन जोडा आणि निरीक्षण सुरू करा.", addNewCow: "नवी गाय जोडा", viewAllCows: "सर्व गायी पहा", weeklyActivity: "साप्ताहिक क्रिया", weeklyRhythm: "या आठवड्यातील काळजी लय", outbreakTitle: "उद्रेक तयारी", outbreakText: "इशारे लवकर दिसण्यासाठी स्कॅन अद्ययावत ठेवा.", outbreakBtn: "उद्रेक नकाशा पाहा", quickActions: "त्वरित कृती", startNewScan: "नवा स्कॅन सुरू करा", viewPastHistory: "भूतकाळातील इतिहास पाहा", footerText: "लवकर ओळख प्रत्येक प्राण्याचे संरक्षण करते.", bellNotifications: "घंटा सूचना", pendingReminders: "प्रलंबित लसीकरण स्मरणपत्रे", noPendingNow: "आता कोणतेही प्रलंबित नाही", pendingCountSuffix: "प्रलंबित", dueFor: "लसीकरण देय", doctor: "डॉक्टर", doctorNotAdded: "डॉक्टर जोडलेला नाही", dateNotAdded: "तारीख नाही", timeNotAdded: "वेळ नाही", scheduleSoon: "लवकर शेड्यूल करा" },
@@ -146,10 +144,8 @@ const marathi = {
 const marathiFull = { ...hindi, ...marathi, language: marathi.language };
 
 const baseLanguageNames = {
-  en: { en: "English", hi: "Hindi", mr: "Marathi", te: "Telugu", ta: "Tamil" },
-  mr: { en: "इंग्रजी", hi: "हिंदी", mr: "मराठी", te: "तेलुगू", ta: "तमिळ" },
-  te: { en: "ఆంగ్లం", hi: "హిందీ", mr: "మరాఠీ", te: "తెలుగు", ta: "తమిళం" },
-  ta: { en: "ஆங்கிலம்", hi: "இந்தி", mr: "மராத்தி", te: "தெலுங்கு", ta: "தமிழ்" },
+  en: { en: "English", hi: "Hindi", mr: "Marathi" },
+  mr: { en: "इंग्रजी", hi: "हिंदी", mr: "मराठी" },
 };
 
 const localizedLanguageLabels = {
@@ -158,18 +154,6 @@ const localizedLanguageLabels = {
     current: "सध्याची भाषा",
     saveHint: "ज्या भाषेत वाचणे सोयीचे आहे ती निवडा.",
     changed: "अॅपची भाषा अपडेट केली आहे.",
-  },
-  te: {
-    select: "భాషను ఎంచుకోండి",
-    current: "ప్రస్తుత భాష",
-    saveHint: "మీకు సులభంగా చదవగలిగే భాషను ఎంచుకోండి.",
-    changed: "యాప్ భాష నవీకరించబడింది.",
-  },
-  ta: {
-    select: "மொழியைத் தேர்வுசெய்க",
-    current: "தற்போதைய மொழி",
-    saveHint: "உங்களுக்கு வாசிக்க வசதியான மொழியைத் தேர்வுசெய்க.",
-    changed: "ஆப்பின் மொழி புதுப்பிக்கப்பட்டது.",
   },
 };
 
@@ -188,6 +172,4 @@ export const translations = {
   en: english,
   hi: hindi,
   mr: marathiFull,
-  te: cloneWithLanguage(english, "te"),
-  ta: cloneWithLanguage(english, "ta"),
 };
