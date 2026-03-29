@@ -47,9 +47,7 @@ export default function AddCow() {
     milkProduction: "",
     vaccinationsPending: "",
     lastVaccinationDate: "",
-    nextVaccinationDate: "",
-    nextVaccinationTime: "",
-    nextVaccinationDoctor: "",
+    lastVaccinationDoctor: "",
     pendingVaccinationDate: "",
     pendingVaccinationDoctor: "",
   });
@@ -88,13 +86,10 @@ export default function AddCow() {
     if (loading) return;
 
     const user = JSON.parse(localStorage.getItem("user"));
-    const pendingCount = Number(form.vaccinationsPending || 0);
-    const hasNextVaccination =
-      Boolean(
-        form.nextVaccinationDate ||
-        form.nextVaccinationTime ||
-        form.nextVaccinationDoctor.trim(),
-      );
+    const nextDueDate = addOneYear(form.lastVaccinationDate);
+    const vaccinationStatus = getVaccinationStatus(nextDueDate);
+    const isOverdue = vaccinationStatus.tone === "danger";
+    const pendingCount = isOverdue ? Number(form.vaccinationsPending || 0) : 0;
 
     if (!user) {
       alert(t("addCow.userNotLoggedIn"));
@@ -136,27 +131,6 @@ export default function AddCow() {
       }
     }
 
-    if (hasNextVaccination) {
-      if (!form.nextVaccinationDate || !form.nextVaccinationTime) {
-        Swal.fire({
-          icon: "warning",
-          title: t("addCow.pendingDateRequiredTitle"),
-          text: "Please fill the date and time for the next vaccination.",
-          confirmButtonColor: "#2fb765",
-        });
-        return;
-      }
-      if (!form.nextVaccinationDoctor.trim()) {
-        Swal.fire({
-          icon: "warning",
-          title: t("addCow.doctorRequiredTitle"),
-          text: "Please fill the doctor name for the next vaccination.",
-          confirmButtonColor: "#2fb765",
-        });
-        return;
-      }
-    }
-
     setLoading(true);
 
     const formData = new FormData();
@@ -166,11 +140,8 @@ export default function AddCow() {
     formData.append("milkProduction", gender === "Female" ? Number(form.milkProduction) : 0);
     formData.append("dateOfBirth", form.dateOfBirth);
     formData.append("vaccinationsDone", form.lastVaccinationDate ? "1" : "0");
-    formData.append(
-      "vaccinationsPending",
-      String(pendingCount + (hasNextVaccination ? 1 : 0)),
-    );
-    formData.append("vaccinationsToBeDone", hasNextVaccination ? "1" : "0");
+    formData.append("vaccinationsPending", String(pendingCount));
+    formData.append("vaccinationsToBeDone", "0");
 
     // Send first slot into legacy fields so backend stays unchanged
     if (pendingCount > 0 && vaccinationSlots.length > 0) {
@@ -191,19 +162,9 @@ export default function AddCow() {
       completed: false,
     }));
 
-    const normalizedUpcomingSlots = hasNextVaccination
-      ? [{
-          date: form.nextVaccinationDate || "",
-          time: form.nextVaccinationTime || "",
-          doctor: form.nextVaccinationDoctor.trim(),
-          kind: "upcoming",
-          completed: false,
-        }]
-      : [];
-
     formData.append(
       "vaccinationSlots",
-      JSON.stringify([...normalizedMissedSlots, ...normalizedUpcomingSlots]),
+      JSON.stringify(normalizedMissedSlots),
     );
 
     formData.append("photo", photo);
@@ -265,10 +226,9 @@ export default function AddCow() {
   };
 
   const pendingCount = Number(form.vaccinationsPending || 0);
-  const toBeDoneCount = 0;
-  const toBeDoneSlots = [];
   const nextDueDate = addOneYear(form.lastVaccinationDate);
   const vaccinationStatus = getVaccinationStatus(nextDueDate);
+  const showMissedVaccination = vaccinationStatus.tone === "danger";
 
   return (
     <div style={styles.container}>
@@ -373,6 +333,16 @@ export default function AddCow() {
             value={form.lastVaccinationDate}
             onChange={(e) => setForm({ ...form, lastVaccinationDate: e.target.value })}
           />
+          <div style={styles.pendingFieldGroup}>
+            <label style={styles.fieldLabel}>Doctor Name</label>
+            <input
+              type="text"
+              placeholder="e.g. Dr. Sharma"
+              style={styles.input}
+              value={form.lastVaccinationDoctor}
+              onChange={(e) => setForm({ ...form, lastVaccinationDoctor: e.target.value })}
+            />
+          </div>
           <div style={styles.statusGrid}>
             <div style={styles.statusItem}>
               <span style={styles.fieldLabel}>Next Vaccination Due</span>
@@ -399,9 +369,9 @@ export default function AddCow() {
         </div>
 
         {/* ── STEP 4 · Vaccinations To Be Done (Upcoming) ── */}
-        <StepLabel number="4" title="Schedule Next Vaccination" />
+        {false && <StepLabel number="4" title="Schedule Next Vaccination" />}
 
-        <div style={styles.card}>
+        {false && <div style={styles.card}>
           <p style={styles.label}>Set the next vaccination appointment</p>
           <p style={styles.subText}>
             Keep one yearly vaccination schedule with date, time, and doctor name.
@@ -441,10 +411,10 @@ export default function AddCow() {
               📅 {toBeDoneCount} upcoming vaccination card{toBeDoneCount > 1 ? "s" : ""} — fill details below ↓
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Upcoming vaccination slot cards */}
-        {toBeDoneSlots.map((slot, i) => (
+        {false ? toBeDoneSlots.map((slot, i) => (
           <div key={"tbd-" + i} style={styles.vacSlotCard}>
             <div style={styles.vacSlotHeader}>
               <div style={styles.vacSlotBadge}>📅 Upcoming Vaccination {i + 1} of {toBeDoneCount}</div>
@@ -481,15 +451,15 @@ export default function AddCow() {
               />
             </div>
           </div>
-        ))}
+        )) : null}
 
         {/* ── STEP 5 · Pending Vaccinations (Missed / Overdue) ── */}
-        <StepLabel number="5" title="Missed Vaccination" />
+        {showMissedVaccination ? <StepLabel number="4" title="Missed Vaccination" /> : null}
 
-        <div style={styles.card}>
+        {showMissedVaccination ? <div style={styles.card}>
           <p style={styles.label}>Missed last vaccination? Enter count</p>
           <p style={styles.subText}>
-            Add only missed or overdue vaccination entries here. Leave it as 0 if there are none.
+            This appears only when the calculated next vaccination date is overdue.
           </p>
           <input
             type="number"
@@ -504,10 +474,10 @@ export default function AddCow() {
               ⚠️ {pendingCount} missed vaccination card{pendingCount > 1 ? "s" : ""} — fill details below ↓
             </div>
           )}
-        </div>
+        </div> : null}
 
         {/* Missed/overdue vaccination slot cards */}
-        {vaccinationSlots.map((slot, i) => (
+        {showMissedVaccination ? vaccinationSlots.map((slot, i) => (
           <div key={"pending-" + i} style={styles.vacSlotCardWarn}>
             <div style={styles.vacSlotHeader}>
               <div style={styles.vacSlotBadgeWarn}>⚠️ Missed Vaccination {i + 1} of {pendingCount}</div>
@@ -547,7 +517,7 @@ export default function AddCow() {
         ))}
 
         {/* ── STEP 6 · Health Report ── */}
-        <StepLabel number="6" title={t("addCow.previousHealthReport")} />
+        <StepLabel number={showMissedVaccination ? "5" : "4"} title={t("addCow.previousHealthReport")} />
 
         <div style={styles.card}>
           <label style={styles.uploadBox}>
