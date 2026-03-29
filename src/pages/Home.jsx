@@ -744,8 +744,8 @@ export default function Home({ setTheme }) {
                 </h3>
                 <p style={styles.activitySummary}>
                   {latestWeeklyScore !== null
-                    ? `Daily care score based on milk, scan symptoms, vaccination status, feeding signals, and movement trends. Today: ${latestWeeklyScore}%.`
-                    : "Daily care score based on milk, scan symptoms, vaccination status, feeding signals, and movement trends."}
+                    ? `Daily care score based on milk, scan symptoms, and vaccination status. Today: ${latestWeeklyScore}%.`
+                    : "Daily care score based on milk, scan symptoms, and vaccination status."}
                 </p>
               </div>
             </div>
@@ -1056,20 +1056,23 @@ function buildWeeklyActivity(cow, scans) {
   return days.map((date) => {
     const dayScans = sortedScans.filter((scan) => isSameDay(scan?.createdAt, date));
     const hasScan = dayScans.length > 0;
-    const recentScan = [...sortedScans]
-      .reverse()
-      .find((scan) => new Date(scan.createdAt) <= endOfDay(date));
-const primaryScan = dayScans.at(-1) || null;
+    const primaryScan = dayScans.at(-1) || null;
 
     const milkScore = getMilkScore(cow, primaryScan);
     const healthScore = getHealthScanScore(primaryScan);
     const vaccinationScore = getVaccinationScore(cow, primaryScan);
-    const feedingScore = getFeedingScore(primaryScan);
-    const activityScore = getActivityScore(primaryScan, dayScans.length);
+    const feedingScore = 0;
+    const activityScore = 0;
 
-   let value;
+    const value = hasScan
+      ? Math.round(
+          milkScore * 0.34 +
+          healthScore * 0.46 +
+          vaccinationScore * 0.2
+        )
+      : 0;
 
-if (!hasScan) {
+if (false) {
   // 👉 NO SCAN → fallback score OR empty
   value = null; // 👈 for empty graph
   // OR use fallback:
@@ -1102,8 +1105,6 @@ if (!hasScan) {
         { label: "Milk", value: milkScore },
         { label: "Health", value: healthScore },
         { label: "Vaccine", value: vaccinationScore },
-        { label: "Feeding", value: feedingScore },
-        { label: "Activity", value: activityScore },
       ],
     };
   });
@@ -1230,26 +1231,6 @@ function getVaccinationScore(cow, scan) {
   return clamp(Math.round((done / total) * 100), 40, 100);
 }
 
-function getFeedingScore(scan) {
-  if (!scan) return 84;
-  if (scan.symptom_eatingLess) return 48;
-  if (scan.symptom_fever || scan.symptom_discharge) return 66;
-  return 92;
-}
-
-function getActivityScore(scan, scanCountForDay) {
-  if (!scan) return 80;
-
-  let score = 88;
-  if (scan.symptom_fever) score -= 18;
-  if (scan.symptom_eatingLess) score -= 14;
-  if (scan.symptom_discharge) score -= 10;
-  if ((scan.lsd_percent || 0) >= 60) score -= 16;
-  if (scanCountForDay > 0) score += 4;
-
-  return clamp(score, 35, 100);
-}
-
 function getBarFillStyle(value) {
   if (value < 50) {
     return {
@@ -1300,19 +1281,16 @@ function buildDayInsight({
   milkScore,
   healthScore,
   vaccinationScore,
-  feedingScore,
-  activityScore,
   scan,
-  scanCount,
 }) {
   const messages = [];
 
   if (!scan) {
-    messages.push("No fresh scan was logged, so this score uses recent care history.");
+    messages.push("No scan was uploaded for this day, so the weekly activity score stays at 0%.");
   } else {
     if (scan.symptom_fever) messages.push("Fever symptoms reduced the health score.");
     if (scan.symptom_milkReduced) messages.push("Milk reduction lowered the milk score.");
-    if (scan.symptom_eatingLess) messages.push("Lower appetite affected the feeding score.");
+    if (scan.symptom_eatingLess) messages.push("Lower appetite reduced the scan-based health result.");
     if (scan.symptom_discharge) messages.push("Discharge symptoms increased the risk level.");
     if (Number(scan.lsd_percent || 0) >= 60) {
       messages.push("Higher LSD risk from the latest scan pulled the score down.");
@@ -1321,10 +1299,6 @@ function buildDayInsight({
 
   if (vaccinationScore < 80) {
     messages.push("Pending vaccination status is still affecting care consistency.");
-  }
-
-  if (activityScore >= 85 && scanCount > 0) {
-    messages.push("Recent check activity supported today's rhythm.");
   }
 
   if (messages.length === 0) {

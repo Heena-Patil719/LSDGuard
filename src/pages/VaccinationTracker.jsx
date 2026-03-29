@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, CalendarDays, CheckCircle2, Clock3, Syringe } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { apiBase } from "../utils/api";
+import { getCowImageUrl } from "../utils/image";
 
 export default function VaccinationTracker() {
   const navigate = useNavigate();
@@ -33,7 +35,7 @@ export default function VaccinationTracker() {
     }
 
     try {
-      const res = await fetch(`http://localhost:5000/api/cow/user/${user._id}`);
+      const res = await fetch(`${apiBase}/cow/user/${user._id}`);
       const data = await res.json();
       const nextCows = Array.isArray(data) ? data : [];
 
@@ -57,10 +59,23 @@ export default function VaccinationTracker() {
 
     return cows
       .map((cow) => {
-        const pendingCount = Number(cow.vaccinationsPending || 0);
+        const slots = Array.isArray(cow.vaccinationSlots)
+          ? cow.vaccinationSlots.filter((slot) => !slot?.completed)
+          : [];
+        const pendingCount = slots.length || Number(cow.vaccinationsPending || 0);
         const doneCount = Number(cow.vaccinationsDone || 0);
-        const dueDate = cow.pendingVaccinationDate ? new Date(cow.pendingVaccinationDate) : null;
+        const nextSlot = slots
+          .map((slot) => ({
+            ...slot,
+            dueDate: slot?.date
+              ? new Date(`${slot.date}T${slot.time || "00:00"}`)
+              : null,
+          }))
+          .filter((slot) => slot.dueDate && !Number.isNaN(slot.dueDate.getTime()))
+          .sort((a, b) => a.dueDate - b.dueDate)[0];
+        const dueDate = nextSlot?.dueDate || (cow.pendingVaccinationDate ? new Date(cow.pendingVaccinationDate) : null);
         const hasValidDueDate = dueDate && !Number.isNaN(dueDate.getTime());
+        const doctorName = nextSlot?.doctor || cow.pendingVaccinationDoctor || "";
 
         let status = "completed";
 
@@ -80,8 +95,10 @@ export default function VaccinationTracker() {
           ...cow,
           pendingCount,
           doneCount,
+          nextSlot,
           dueDate,
           hasValidDueDate,
+          doctorName,
           status,
         };
       })
@@ -127,7 +144,7 @@ export default function VaccinationTracker() {
     setSavingCowId(cowId);
 
     try {
-      const res = await fetch(`http://localhost:5000/api/cow/${cowId}/vaccination/complete`, {
+      const res = await fetch(`${apiBase}/cow/${cowId}/vaccination/complete`, {
         method: "PUT",
       });
       const data = await res.json();
@@ -173,7 +190,7 @@ export default function VaccinationTracker() {
     setSavingCowId(cowId);
 
     try {
-      const res = await fetch(`http://localhost:5000/api/cow/${cowId}/vaccination/schedule`, {
+      const res = await fetch(`${apiBase}/cow/${cowId}/vaccination/schedule`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -274,7 +291,7 @@ export default function VaccinationTracker() {
                   <div style={styles.avatarWrap}>
                     {item.photo ? (
                       <img
-                        src={`http://localhost:5000/uploads/${item.photo}`}
+                        src={getCowImageUrl(item)}
                         alt={formatCowName(item.cowName)}
                         style={styles.avatar}
                       />
@@ -304,7 +321,7 @@ export default function VaccinationTracker() {
                           : t("tracker.allComplete")}
                     </div>
                     <div style={styles.metaLine}>
-                      {t("tracker.doctor")}: {item.pendingVaccinationDoctor || t("tracker.doctorMissing")}
+                      {t("tracker.doctor")}: {item.doctorName || t("tracker.doctorMissing")}
                     </div>
                   </div>
                 </div>

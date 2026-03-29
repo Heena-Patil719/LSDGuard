@@ -39,6 +39,7 @@ export default function CowReports() {
   const [showAllAppReports, setShowAllAppReports] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [openingScanId, setOpeningScanId] = useState(null);
+  const [previewImage, setPreviewImage] = useState("");
 
   const getDoctorReportMeta = (file) => {
     const meta = Array.isArray(cow?.doctorReportMeta)
@@ -303,7 +304,7 @@ export default function CowReports() {
                           src={imageUrl}
                           alt={part}
                           style={styles.image}
-                          onClick={() => window.open(imageUrl, "_blank", "noopener,noreferrer")}
+                          onClick={() => setPreviewImage(imageUrl)}
                         />
                         <div style={styles.imageLabel}>{part}</div>
                       </div>
@@ -342,6 +343,17 @@ export default function CowReports() {
           </button>
         )}
       </div>
+
+      {previewImage ? (
+        <div style={styles.previewOverlay} onClick={() => setPreviewImage("")}>
+          <img
+            src={previewImage}
+            alt="Scan preview"
+            style={styles.previewImage}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -446,5 +458,23 @@ const styles = {
     display: "flex",
     justifyContent: "space-between",
     marginTop: "12px",
+  },
+  previewOverlay: {
+    position: "fixed",
+    inset: 0,
+    background: "rgba(0,0,0,0.82)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "20px",
+    zIndex: 1000,
+  },
+  previewImage: {
+    maxWidth: "min(92vw, 1100px)",
+    maxHeight: "90vh",
+    borderRadius: "14px",
+    boxShadow: "0 20px 40px rgba(0,0,0,0.35)",
+    objectFit: "contain",
+    background: "#111",
   },
 };

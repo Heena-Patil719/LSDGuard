@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
 import { getCowScans } from "../services/api";
+import { apiBase } from "../utils/api";
+import { getUploadedFileUrl } from "../utils/image";
 
 export default function PastHistory() {
   const { t, translateCowName } = useLanguage();
@@ -12,6 +14,7 @@ export default function PastHistory() {
   const [scans, setScans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [previewImage, setPreviewImage] = useState("");
 
   const [month, setMonth] = useState("all");
   const [year, setYear] = useState("all");
@@ -19,10 +22,6 @@ export default function PastHistory() {
   const [search, setSearch] = useState("");
   const PAGE_SIZE = 8;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
 
   const buildRemedies = (severity, symptoms = {}) => {
     const level = (severity || "None").toString().toLowerCase();
@@ -61,19 +60,29 @@ export default function PastHistory() {
       setLoading(true);
       setError(null);
       try {
-        // Fetch cows for this user
-        const cowRes = await fetch(
-          `http://localhost:5000/api/cow/user/${storedUser?._id || ""}`,
-        );
+        if (!storedUser?._id) {
+          setCows([]);
+          setScans([]);
+          return;
+        }
+
+        const cowRes = await fetch(`${apiBase}/cow/user/${storedUser._id}`);
+        if (!cowRes.ok) {
+          throw new Error("Failed to load cows");
+        }
+
         const cowData = await cowRes.json();
         const cowList = Array.isArray(cowData) ? cowData : [];
         setCows(cowList);
 
-        // Fetch scans for each cow
         const scanLists = await Promise.all(
           cowList.map(async (cow) => {
-            const list = await getCowScans(cow._id);
-            return (list || []).map((scan) => ({ ...scan, cow }));
+            try {
+              const list = await getCowScans(cow._id);
+              return (list || []).map((scan) => ({ ...scan, cow }));
+            } catch (_err) {
+              return [];
+            }
           }),
         );
         const allScans = scanLists.flat().sort(
@@ -157,7 +166,7 @@ export default function PastHistory() {
         earlySymptoms: scan.earlySymptoms,
         remedies,
         preview: previewFile
-          ? `${fileBase}/uploads/${encodeURIComponent(previewFile)}`
+          ? getUploadedFileUrl(previewFile)
           : null,
         ownerName: scan.cow?.ownerName || storedUser?.name || "",
       },
@@ -229,7 +238,7 @@ export default function PastHistory() {
       {visibleScans.map((scan) => {
         const created = new Date(scan.createdAt);
         const pdf = scan.reportFile
-          ? `${fileBase}/uploads/${encodeURIComponent(scan.reportFile)}`
+          ? getUploadedFileUrl(scan.reportFile)
           : null;
         const tone = severityTone(scan.severity);
         return (
@@ -270,9 +279,10 @@ export default function PastHistory() {
                   return (
                     <img
                       key={part}
-                      src={`${fileBase}/uploads/${encodeURIComponent(f)}`}
+                      src={getUploadedFileUrl(f)}
                       alt={part}
                       style={styles.thumb}
+                      onClick={() => setPreviewImage(getUploadedFileUrl(f))}
                     />
                   );
                 })}
@@ -291,6 +301,17 @@ export default function PastHistory() {
           {t("common.loadMore", "Load more")}
         </button>
       )}
+
+      {previewImage ? (
+        <div style={styles.previewOverlay} onClick={() => setPreviewImage("")}>
+          <img
+            src={previewImage}
+            alt="Scan preview"
+            style={styles.previewImage}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -332,4 +353,6 @@ const styles = {
   loadMore:{width:"100%",padding:"12px",borderRadius:"12px",border:"1px solid var(--app-border)",background:"var(--background)",color:"var(--text)",fontWeight:"700",cursor:"pointer"},
   metaLine:{fontSize:"12px",color:"var(--text-secondary)",fontWeight:"600"},
   rowMeta:{display:"flex",gap:"8px",alignItems:"center",marginBottom:"8px"},
+  previewOverlay:{position:"fixed",inset:0,background:"rgba(0,0,0,0.82)",display:"flex",alignItems:"center",justifyContent:"center",padding:"20px",zIndex:1000},
+  previewImage:{maxWidth:"min(92vw, 1100px)",maxHeight:"90vh",borderRadius:"14px",boxShadow:"0 20px 40px rgba(0,0,0,0.35)",objectFit:"contain",background:"#111"},
 };
