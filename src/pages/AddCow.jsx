@@ -514,7 +514,7 @@ export default function AddCow() {
               />
             </div>
           </div>
-        ))}
+        )) : null}
 
         {/* ── STEP 6 · Health Report ── */}
         <StepLabel number={showMissedVaccination ? "5" : "4"} title={t("addCow.previousHealthReport")} />
