@@ -29,6 +29,7 @@ import VaccinationTracker from "./pages/VaccinationTracker";
 import ScannerHelp from "./pages/ScannerHelp";
 import ContactSupport from "./pages/ContactSupport";
 import AboutLSDGuard from "./pages/AboutLSDGuard";
+import PrivacyData from "./pages/PrivacyData";
 import PastHistory from "./pages/PastHistory";
 import { LanguageProvider } from "./context/LanguageProvider";
 import { useLanguage } from "./context/useLanguage";
@@ -203,6 +204,7 @@ function AppRoutes({ setTheme }) {
       <Route path="/help/scanner" element={<ScannerHelp />} />
       <Route path="/help/contact" element={<ContactSupport />} />
       <Route path="/help/about" element={<AboutLSDGuard />} />
+      <Route path="/privacy-data" element={<PrivacyData />} />
       <Route path="/past-history" element={<PastHistory />} />
       <Route path="/outbreak-map" element={<OutbreakPage />} />
     </Routes>

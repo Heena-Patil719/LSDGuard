@@ -69,7 +69,6 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
         <div style={styles.sectionTitle}>{t("menu.healthMonitoring")}</div>
         <div style={styles.item} onClick={() => navigate("/vaccination")}>{t("menu.vaccinationTracker")}</div>
         <div style={styles.item} onClick={() => navigate("/disease-info")}>{t("menu.diseaseInformation")}</div>
-        <div style={styles.item} onClick={() => navigate("/notifications")}>{t("menu.notifications")}</div>
 
         <div style={styles.sectionTitle}>{t("menu.settings")}</div>
         <div style={styles.itemColumn}>
@@ -110,7 +109,9 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
         <div style={styles.item} onClick={() => setShowLanguageModal(true)}>
           {t("menu.language")} - {currentLanguageName}
         </div>
-        <div style={styles.item}>{t("menu.privacy")}</div>
+        <div style={styles.item} onClick={() => navigate("/privacy-data")}>
+          {t("menu.privacy")}
+        </div>
 
         <div style={styles.sectionTitle}>{t("menu.help")}</div>
         <div style={styles.item} onClick={() => navigate("/help/scanner")}>
@@ -304,8 +305,8 @@ const styles = {
     background: "var(--overlay-strong)",
     display: "flex",
     justifyContent: "center",
-    alignItems: "flex-start",
-    paddingTop: "18px",
+    alignItems: "center",
+    padding: "24px 12px",
     zIndex: 2000,
   },
 
