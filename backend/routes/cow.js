@@ -250,17 +250,23 @@ router.get("/report/view", async (req, res) => {
       timeout: 15000,
     });
 
-    const contentType =
-      response.headers["content-type"] ||
-      (reportUrl.toLowerCase().includes(".pdf") || reportUrl.includes("/raw/upload/")
-        ? "application/pdf"
-        : "application/octet-stream");
+    const responseContentType = String(response.headers["content-type"] || "").toLowerCase();
+    const looksLikePdf =
+      responseContentType.includes("application/pdf") ||
+      reportUrl.toLowerCase().includes(".pdf") ||
+      reportName.toLowerCase().includes(".pdf") ||
+      reportUrl.includes("/raw/upload/");
+
+    const contentType = looksLikePdf
+      ? "application/pdf"
+      : responseContentType || "application/octet-stream";
 
     res.setHeader("Content-Type", contentType);
     res.setHeader(
       "Content-Disposition",
       `${shouldDownload ? "attachment" : "inline"}; filename*=UTF-8''${encodeURIComponent(reportName)}`
     );
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
     res.send(Buffer.from(response.data));
   } catch (err) {
     console.error("REPORT VIEW ERROR:", err.message);
