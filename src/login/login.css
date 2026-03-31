@@ -127,6 +127,18 @@
   color: var(--text);
 }
 
+.auth-metric-value {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-metric-value.loading {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
 .auth-metric-grid span {
   display: block;
   margin-top: 6px;

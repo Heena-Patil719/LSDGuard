@@ -17,11 +17,12 @@ import { apiBase } from "../utils/api";
 export default function Signup() {
   const { t } = useLanguage();
   const [stats, setStats] = useState({
-    farmers: "10K+",
-    scans: "1.2L+",
-    states: "18",
-    accuracy: "95%",
+    farmers: "",
+    scans: "",
+    states: "",
+    accuracy: "",
   });
+  const [statsLoading, setStatsLoading] = useState(true);
   const [form, setForm] = useState({
     name: "",
     mobile: "",
@@ -140,6 +141,7 @@ export default function Signup() {
 
     const loadPublicStats = async () => {
       try {
+        setStatsLoading(true);
         const response = await fetch(`${apiBase}/user/public-stats`);
         if (!response.ok) {
           throw new Error("Failed to load public stats");
@@ -154,6 +156,8 @@ export default function Signup() {
         });
       } catch (error) {
         console.error("Signup public stats error:", error);
+      } finally {
+        setStatsLoading(false);
       }
     };
 
@@ -358,10 +362,30 @@ export default function Signup() {
           </div>
 
           <div className="auth-metric-grid">
-            <div><strong>{stats.farmers}</strong><span>{t("auth.farmers")}</span></div>
-            <div><strong>{stats.scans}</strong><span>{t("auth.scans")}</span></div>
-            <div><strong>{stats.states}</strong><span>{t("auth.states")}</span></div>
-            <div><strong>{stats.accuracy}</strong><span>{t("auth.accuracy")}</span></div>
+            <div>
+              <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
+                {statsLoading ? t("common.loading") : stats.farmers}
+              </strong>
+              <span>{t("auth.farmers")}</span>
+            </div>
+            <div>
+              <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
+                {statsLoading ? t("common.loading") : stats.scans}
+              </strong>
+              <span>{t("auth.scans")}</span>
+            </div>
+            <div>
+              <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
+                {statsLoading ? t("common.loading") : stats.states}
+              </strong>
+              <span>{t("auth.states")}</span>
+            </div>
+            <div>
+              <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
+                {statsLoading ? t("common.loading") : stats.accuracy}
+              </strong>
+              <span>{t("auth.accuracy")}</span>
+            </div>
           </div>
         </div>
 
