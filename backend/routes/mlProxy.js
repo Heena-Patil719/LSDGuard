@@ -46,13 +46,19 @@ router.post("/predict", upload.array("images"), async (req, res) => {
     console.log(`📥 HF Response Status: ${hfResponse.status}`);
 
     if (hfResponse.status < 200 || hfResponse.status >= 300) {
+      const upstreamDetail =
+        typeof hfResponse.data === "object" && hfResponse.data
+          ? hfResponse.data.detail || hfResponse.data.message || null
+          : null;
       const errorText =
         typeof hfResponse.data === "string"
           ? hfResponse.data
           : JSON.stringify(hfResponse.data || {});
       console.error("❌ HF Error:", errorText);
       return res.status(hfResponse.status).json({
-        detail: `HF Spaces error: ${hfResponse.statusText || "Request failed"}`,
+        detail:
+          upstreamDetail ||
+          `HF Spaces error: ${hfResponse.statusText || "Request failed"}`,
         message: errorText || "ML service returned an error"
       });
     }
