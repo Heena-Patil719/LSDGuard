@@ -1,10 +1,6 @@
 const express = require("express");
-const os = require("os");
-const path = require("path");
-const fs = require("fs/promises");
 const axios = require("axios");
 const multer = require("multer");
-const { PythonShell } = require("python-shell");
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -12,36 +8,6 @@ const upload = multer({ storage: multer.memoryStorage() });
 const ML_SERVICE_BASE =
   (process.env.ML_SERVICE_BASE || "https://cdmore-lsd-guard.hf.space").replace(/\/+$/, "");
 
-const BACKEND_DIR = path.join(__dirname, "..");
-const COW_CHECK_DIR = path.join(BACKEND_DIR, "ai");
-const COW_CHECK_SCRIPT = "check_cow.py";
-
-const runCowDetector = async (file) => {
-  const tempPath = path.join(
-    os.tmpdir(),
-    `lsdguard-cow-${Date.now()}-${Math.random().toString(36).slice(2)}-${file.originalname}`,
-  );
-
-  try {
-    await fs.writeFile(tempPath, file.buffer);
-
-    const output = await PythonShell.run(COW_CHECK_SCRIPT, {
-      args: [tempPath],
-      scriptPath: COW_CHECK_DIR,
-      pythonOptions: ["-u"],
-    });
-
-    const lastLine = Array.isArray(output) && output.length
-      ? String(output[output.length - 1]).trim()
-      : "";
-
-    return lastLine === "COW_DETECTED";
-  } finally {
-    await fs.unlink(tempPath).catch(() => {});
-  }
-};
-
-// Proxy endpoint for ML predictions
 router.post("/predict", upload.array("images"), async (req, res) => {
   try {
     console.log("ML Proxy: Received prediction request");
@@ -54,35 +20,10 @@ router.post("/predict", upload.array("images"), async (req, res) => {
       });
     }
 
-    const images = req.files;
-    const detectionResults = await Promise.all(
-      images.map(async (file) => ({
-        file,
-        isCow: await runCowDetector(file),
-      })),
-    );
-
-    const cowImages = detectionResults
-      .filter((result) => result.isCow)
-      .map((result) => result.file);
-
-    console.log("Cow-detected images:", cowImages.length);
-
-    if (cowImages.length < 2) {
-      return res.status(400).json({
-        detail: "Add cow images only.",
-        message: "Add cow images only.",
-        validation_scores: detectionResults.map((result) => ({
-          file: result.file.originalname,
-          valid: result.isCow,
-        })),
-      });
-    }
-
     const FormData = require("form-data");
     const form = new FormData();
 
-    cowImages.forEach((file, index) => {
+    req.files.forEach((file, index) => {
       console.log(`Forwarding [${index + 1}] ${file.originalname}`);
       form.append("images", file.buffer, file.originalname);
     });
@@ -100,6 +41,10 @@ router.post("/predict", upload.array("images"), async (req, res) => {
         typeof hfResponse.data === "object" && hfResponse.data
           ? hfResponse.data.detail || hfResponse.data.message || null
           : null;
+      const normalizedDetail =
+        (upstreamDetail || "").includes("Plz put cow images only.")
+          ? "Add cow images only."
+          : upstreamDetail;
       const errorText =
         typeof hfResponse.data === "string"
           ? hfResponse.data
@@ -109,7 +54,7 @@ router.post("/predict", upload.array("images"), async (req, res) => {
 
       return res.status(hfResponse.status).json({
         detail:
-          upstreamDetail ||
+          normalizedDetail ||
           `HF Spaces error: ${hfResponse.statusText || "Request failed"}`,
         message: errorText || "ML service returned an error",
       });
