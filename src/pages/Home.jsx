@@ -233,19 +233,6 @@ export default function Home({ setTheme }) {
   }, [showCowSelector, selectedCow]);
 
   useEffect(() => {
-    if (!selectedCow?._id) return;
-
-    const frame = window.requestAnimationFrame(() => {
-      weeklyActivityRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [selectedCow?._id]);
-
-  useEffect(() => {
     if (!cows.length) {
       setAllCowScans([]);
       return;
