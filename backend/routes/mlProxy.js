@@ -13,7 +13,8 @@ const ML_SERVICE_BASE =
   (process.env.ML_SERVICE_BASE || "https://cdmore-lsd-guard.hf.space").replace(/\/+$/, "");
 
 const BACKEND_DIR = path.join(__dirname, "..");
-const COW_CHECK_SCRIPT = path.join(BACKEND_DIR, "ai", "check_cow.py");
+const COW_CHECK_DIR = path.join(BACKEND_DIR, "ai");
+const COW_CHECK_SCRIPT = "check_cow.py";
 
 const runCowDetector = async (file) => {
   const tempPath = path.join(
@@ -26,7 +27,7 @@ const runCowDetector = async (file) => {
 
     const output = await PythonShell.run(COW_CHECK_SCRIPT, {
       args: [tempPath],
-      scriptPath: BACKEND_DIR,
+      scriptPath: COW_CHECK_DIR,
       pythonOptions: ["-u"],
     });
 
