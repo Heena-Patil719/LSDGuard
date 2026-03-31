@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const fetch = require("node-fetch");
+const axios = require("axios");
 const multer = require("multer");
 const upload = multer({ storage: multer.memoryStorage() });
 
@@ -37,28 +37,27 @@ router.post("/predict", upload.array("images"), async (req, res) => {
     console.log("📤 Sending to HF Spaces...");
  
     // Forward to HF Spaces
-    const hfResponse = await fetch(
-      `${ML_SERVICE_BASE}/predict`,
-      {
-        method: "POST",
-        body: form,
-        headers: form.getHeaders(),
-        timeout: 120000 // 2 minute timeout for model inference
-      }
-    );
- 
+    const hfResponse = await axios.post(`${ML_SERVICE_BASE}/predict`, form, {
+      headers: form.getHeaders(),
+      timeout: 120000,
+      validateStatus: () => true,
+    });
+
     console.log(`📥 HF Response Status: ${hfResponse.status}`);
- 
-    if (!hfResponse.ok) {
-      const errorText = await hfResponse.text();
+
+    if (hfResponse.status < 200 || hfResponse.status >= 300) {
+      const errorText =
+        typeof hfResponse.data === "string"
+          ? hfResponse.data
+          : JSON.stringify(hfResponse.data || {});
       console.error("❌ HF Error:", errorText);
       return res.status(hfResponse.status).json({
-        detail: `HF Spaces error: ${hfResponse.statusText}`,
+        detail: `HF Spaces error: ${hfResponse.statusText || "Request failed"}`,
         message: errorText || "ML service returned an error"
       });
     }
  
-    const mlData = await hfResponse.json();
+    const mlData = hfResponse.data;
     console.log("✅ ML Prediction successful");
     console.log("Result:", {
       severity: mlData.severity,
