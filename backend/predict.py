@@ -177,7 +177,9 @@ def validate_scan_images(images):
         if NOT_COW_PROTOTYPE is None:
             is_valid = cow_similarity >= 0.22
         else:
-            is_valid = cow_similarity >= 0.60 and similarity_margin >= 0.005  # no batch_valid here
+            # Accept likely cow images more gracefully so close-up body-part shots
+            # do not get rejected before prediction starts.
+            is_valid = cow_similarity >= 0.48 and similarity_margin >= -0.02
 
         if is_valid:
             valid_count += 1
@@ -196,7 +198,10 @@ def validate_scan_images(images):
     if NOT_COW_PROTOTYPE is None:
         batch_valid = valid_count >= 2 and avg_cow_similarity >= 0.28
     else:
-        batch_valid = valid_count >= 1 and avg_cow_similarity >= 0.62 and avg_margin >= 0.008  # fixed thresholds
+        batch_valid = (
+            valid_count >= 2 or
+            (valid_count >= 1 and avg_cow_similarity >= 0.52 and avg_margin >= -0.01)
+        )
 
     return batch_valid, validation
 
