@@ -4,10 +4,7 @@ import { useLanguage } from "../context/useLanguage";
 import { backendBase } from "../utils/api";
 
 const APP_API_BASE = backendBase;
-const ML_PREDICT_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API_URL)
-    ? `${import.meta.env.VITE_ML_API_URL.replace(/\/+$/, "")}/predict`
-    : `${APP_API_BASE}/api/scan/predict`;
+const ML_PREDICT_URL = `${APP_API_BASE}/api/scan/predict`;
 
 const imageSlots = [
   { key: "side", labelKey: "uploadScan.sideView" },
