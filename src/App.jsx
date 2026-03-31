@@ -5,8 +5,8 @@ import {
   HashRouter as Router,
   Routes,
   Route,
-  useNavigate,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 
 import { useEffect, useState } from "react";
@@ -34,6 +34,19 @@ import PastHistory from "./pages/PastHistory";
 import { LanguageProvider } from "./context/LanguageProvider";
 import { useLanguage } from "./context/useLanguage";
 import OutbreakPage from "./pages/OutbreakPage";
+
+function ScrollToTop() {
+  const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    document.documentElement.scrollTo?.({ top: 0, left: 0, behavior: "auto" });
+    document.body.scrollTo?.({ top: 0, left: 0, behavior: "auto" });
+  }, [location.pathname]);
+
+  return null;
+}
+
 function Landing() {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -237,6 +250,7 @@ export default function App() {
   return (
     <LanguageProvider>
       <Router>
+        <ScrollToTop />
         <AppRoutes setTheme={setTheme} />
       </Router>
     </LanguageProvider>

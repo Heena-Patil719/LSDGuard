@@ -59,6 +59,8 @@ export default function Home({ setTheme }) {
 
   const navigate = useNavigate();
   const notifRef = useRef(null);
+  const inspectSectionRef = useRef(null);
+  const selectedCowCardRef = useRef(null);
 
   const resolveLocationLabel = async (latitude, longitude) => {
     const geoResponse = await fetch(
@@ -215,6 +217,32 @@ export default function Home({ setTheme }) {
     return () => {
       cancelled = true;
     };
+  }, [selectedCow?._id]);
+
+  useEffect(() => {
+    if (!showCowSelector || selectedCow) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      inspectSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [showCowSelector, selectedCow]);
+
+  useEffect(() => {
+    if (!selectedCow?._id) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      selectedCowCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
   }, [selectedCow?._id]);
 
   useEffect(() => {
@@ -537,7 +565,7 @@ export default function Home({ setTheme }) {
           />
         </div>
 
-        <div style={styles.card}>
+        <div style={styles.card} ref={inspectSectionRef}>
           <div style={styles.sectionHeader}>
             <div>
               <div style={styles.sectionEyebrow}>{t("home.healthOverview")}</div>
@@ -612,7 +640,7 @@ export default function Home({ setTheme }) {
           ) : null}
 
           {selectedCow ? (
-            <div style={styles.profileCard}>
+            <div style={styles.profileCard} ref={selectedCowCardRef}>
               <div style={styles.profileTop}>
                 {selectedCowImageUrl && !cowImageBroken ? (
                   <img
