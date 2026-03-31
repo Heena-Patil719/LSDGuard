@@ -60,7 +60,7 @@ export default function Home({ setTheme }) {
   const navigate = useNavigate();
   const notifRef = useRef(null);
   const inspectSectionRef = useRef(null);
-  const selectedCowCardRef = useRef(null);
+  const weeklyActivityRef = useRef(null);
 
   const resolveLocationLabel = async (latitude, longitude) => {
     const geoResponse = await fetch(
@@ -236,7 +236,7 @@ export default function Home({ setTheme }) {
     if (!selectedCow?._id) return;
 
     const frame = window.requestAnimationFrame(() => {
-      selectedCowCardRef.current?.scrollIntoView({
+      weeklyActivityRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "start",
       });
@@ -640,7 +640,7 @@ export default function Home({ setTheme }) {
           ) : null}
 
           {selectedCow ? (
-            <div style={styles.profileCard} ref={selectedCowCardRef}>
+            <div style={styles.profileCard}>
               <div style={styles.profileTop}>
                 {selectedCowImageUrl && !cowImageBroken ? (
                   <img
@@ -763,7 +763,7 @@ export default function Home({ setTheme }) {
         </div>
 
         {selectedCow ? (
-          <div style={styles.card}>
+          <div style={styles.card} ref={weeklyActivityRef}>
             <div style={styles.sectionHeader}>
               <div>
                 <div style={styles.sectionEyebrow}>{t("home.weeklyActivity")}</div>
@@ -777,6 +777,14 @@ export default function Home({ setTheme }) {
                 </p>
               </div>
             </div>
+
+            <button
+              style={{ ...styles.scanBtn, ...styles.weeklyScanBtn }}
+              onClick={() => navigate(`/scan/${selectedCow._id}`)}
+            >
+              <ScanLine size={18} />
+              {t("home.startNewScan")}
+            </button>
 
             <div style={styles.activityCardShell}>
               {highlightedWeeklyDay ? (
@@ -1932,6 +1940,11 @@ const styles = {
     justifyContent: "center",
     gap: "8px",
     boxShadow: "0 10px 22px rgba(29, 122, 67, 0.22)",
+  },
+
+  weeklyScanBtn: {
+    marginTop: "14px",
+    marginBottom: "14px",
   },
 
   emptyState: {
