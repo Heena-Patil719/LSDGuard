@@ -265,6 +265,11 @@ export default function UploadScan() {
       uploadedFiles.forEach((file) => {
         mlForm.append("images", file);
       });
+      mlForm.append("symptom_fever", String(earlySymptoms.fever));
+      mlForm.append("symptom_milkReduced", String(earlySymptoms.milkReduced));
+      mlForm.append("symptom_eatingLess", String(earlySymptoms.eatingLess));
+      mlForm.append("symptom_discharge", String(earlySymptoms.discharge));
+      mlForm.append("symptom_vaccinated", String(earlySymptoms.vaccinated));
 
       const mlRes = await fetch(ML_PREDICT_URL, {
         method: "POST",

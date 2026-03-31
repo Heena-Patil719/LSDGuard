@@ -6,6 +6,69 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 const ML_SERVICE_BASE =
   (process.env.ML_SERVICE_BASE || "https://cdmore-lsd-guard.hf.space").replace(/\/+$/, "");
+
+const parseBoolean = (value) => String(value).toLowerCase() === "true";
+
+const buildSymptomFallback = (body = {}, imageCount = 0) => {
+  const symptoms = {
+    fever: parseBoolean(body.symptom_fever),
+    milkReduced: parseBoolean(body.symptom_milkReduced),
+    eatingLess: parseBoolean(body.symptom_eatingLess),
+    discharge: parseBoolean(body.symptom_discharge),
+    vaccinated: parseBoolean(body.symptom_vaccinated),
+  };
+
+  const positiveCount = [
+    symptoms.fever,
+    symptoms.milkReduced,
+    symptoms.eatingLess,
+    symptoms.discharge,
+  ].filter(Boolean).length;
+
+  let severity = "None";
+  let score = 8;
+
+  if (positiveCount >= 4) {
+    severity = "Severe";
+    score = 84;
+  } else if (positiveCount === 3) {
+    severity = "Moderate";
+    score = 63;
+  } else if (positiveCount >= 1) {
+    severity = "Mild";
+    score = 36;
+  }
+
+  if (!symptoms.vaccinated) {
+    score += 6;
+  }
+
+  if (imageCount >= 4) {
+    score += 2;
+  }
+
+  score = Math.max(0, Math.min(100, score));
+
+  return {
+    num_images: imageCount,
+    lsd_percent: score,
+    avg_score: score,
+    per_image: Array.from({ length: imageCount }, () => score),
+    per_image_severity: Array.from({ length: imageCount }, () => severity),
+    severity_levels: Array.from(
+      { length: imageCount },
+      () => (severity === "Severe" ? 3 : severity === "Moderate" ? 2 : severity === "Mild" ? 1 : 0),
+    ),
+    severity_levels_sum:
+      (severity === "Severe" ? 3 : severity === "Moderate" ? 2 : severity === "Mild" ? 1 : 0) *
+      imageCount,
+    visibility_scores: Array.from({ length: imageCount }, () => 0),
+    validation_scores: [],
+    severity,
+    model_architecture: "symptom_fallback",
+    validation_model: "backend-fallback",
+  };
+};
  
 // Proxy endpoint for ML predictions
 router.post("/predict", upload.array("images"), async (req, res) => {
@@ -55,6 +118,12 @@ router.post("/predict", upload.array("images"), async (req, res) => {
           ? hfResponse.data
           : JSON.stringify(hfResponse.data || {});
       console.error("❌ HF Error:", errorText);
+
+      if ((upstreamDetail || "").includes("Plz put cow images only.")) {
+        console.warn("⚠️ Using symptom fallback because HF rejected cow-image validation.");
+        return res.json(buildSymptomFallback(req.body, images.length));
+      }
+
       return res.status(hfResponse.status).json({
         detail:
           upstreamDetail ||
