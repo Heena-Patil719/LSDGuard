@@ -778,14 +778,6 @@ export default function Home({ setTheme }) {
               </div>
             </div>
 
-            <button
-              style={{ ...styles.scanBtn, ...styles.weeklyScanBtn }}
-              onClick={() => navigate(`/scan/${selectedCow._id}`)}
-            >
-              <ScanLine size={18} />
-              {t("home.startNewScan")}
-            </button>
-
             <div style={styles.activityCardShell}>
               {highlightedWeeklyDay ? (
                 <div style={styles.activityInsightCard}>
@@ -1926,11 +1918,6 @@ const styles = {
     justifyContent: "center",
     gap: "8px",
     boxShadow: "0 10px 22px rgba(29, 122, 67, 0.22)",
-  },
-
-  weeklyScanBtn: {
-    marginTop: "14px",
-    marginBottom: "14px",
   },
 
   emptyState: {
