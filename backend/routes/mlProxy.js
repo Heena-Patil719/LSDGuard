@@ -1,27 +1,26 @@
 const express = require("express");
 const router = express.Router();
 const fetch = require("node-fetch");
+const multer = require("multer");
+const upload = multer({ storage: multer.memoryStorage() });
 
 const ML_SERVICE_BASE =
   (process.env.ML_SERVICE_BASE || "https://cdmore-lsd-guard.hf.space").replace(/\/+$/, "");
  
 // Proxy endpoint for ML predictions
-router.post("/predict", async (req, res) => {
+router.post("/predict", upload.array("images"), async (req, res) => {
   try {
     console.log("🔄 ML Proxy: Received prediction request");
-    console.log("Files received:", Object.keys(req.files || {}));
+    console.log("Files received:", Array.isArray(req.files) ? req.files.length : 0);
  
-    if (!req.files || !req.files.images) {
+    if (!Array.isArray(req.files) || req.files.length === 0) {
       return res.status(400).json({
         detail: "No images provided",
         message: "Upload at least 2 images"
       });
     }
  
-    // Get images array
-    const images = Array.isArray(req.files.images)
-      ? req.files.images
-      : [req.files.images];
+    const images = req.files;
  
     console.log(`🖼️  Processing ${images.length} images`);
  
@@ -31,8 +30,8 @@ router.post("/predict", async (req, res) => {
  
     // Add each image file
     images.forEach((file, index) => {
-      console.log(`  [${index + 1}] Adding: ${file.name}`);
-      form.append("images", file.data, file.name);
+      console.log(`  [${index + 1}] Adding: ${file.originalname}`);
+      form.append("images", file.buffer, file.originalname);
     });
  
     console.log("📤 Sending to HF Spaces...");
