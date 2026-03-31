@@ -30,7 +30,7 @@ app.add_middleware(
 )
 
 DEVICE = "cpu"
-BACKEND_DIR = Path(_file_).resolve().parent
+BACKEND_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = BACKEND_DIR.parent
 MODEL_PATH = BACKEND_DIR / "model.pt"
 MODEL_CONFIG_PATH = BACKEND_DIR / "model_config.json"
@@ -51,7 +51,7 @@ def load_model_config():
 
 def build_classifier_model(architecture: str):
     if architecture == "vit_b_16":
-        model = models.vit_b_16(weights="IMAGENET1K_V1")
+        model = models.vit_b_16(weights=None)
         in_features = model.heads.head.in_features
         model.heads.head = nn.Linear(in_features, 1)
         return model
@@ -66,10 +66,7 @@ IMG_SIZE = int(model_config.get("img_size", 224))
 architecture = model_config.get("architecture", "efficientnet_b0")
 
 classifier_model = build_classifier_model(architecture)
-try:
-    classifier_model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
-except Exception as e:
-    print("⚠️ Model load failed, using pretrained ViT:", e)
+classifier_model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
 classifier_model.eval()
 
 classifier_transform = transforms.Compose([
