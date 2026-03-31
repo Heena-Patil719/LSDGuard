@@ -396,12 +396,27 @@ export default function Signup() {
             <p className="auth-subtitle">{t("auth.signupSubtitle")}</p>
           </div>
 
-          <div className="card auth-form-card">
+          <form
+            className="card auth-form-card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (otpVerified) {
+                handleSignup();
+              }
+            }}
+          >
             <div className="field-label">{t("auth.fullName")}</div>
-            <input placeholder={t("auth.fullName")} value={form.name} onChange={handleNameChange} />
+            <input
+              autoComplete="name"
+              placeholder={t("auth.fullName")}
+              value={form.name}
+              onChange={handleNameChange}
+            />
 
             <div className="field-label">{t("auth.mobileNumber")}</div>
             <input
+              type="tel"
+              autoComplete="tel"
               placeholder={t("auth.mobileNumber")}
               value={form.mobile}
               onChange={handleMobileChange}
@@ -410,6 +425,8 @@ export default function Signup() {
 
             <div className="field-label">{t("auth.emailAddress")}</div>
             <input
+              type="email"
+              autoComplete="username"
               placeholder={t("auth.email")}
               value={form.email}
               onChange={handleEmailChange}
@@ -470,6 +487,7 @@ export default function Signup() {
                 <div className="password-field">
                   <input
                     type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     placeholder={t("auth.createPasswordPlaceholder")}
                     value={password}
                     onChange={(e) => {
@@ -496,6 +514,7 @@ export default function Signup() {
                 <div className="password-field">
                   <input
                     type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     placeholder={t("auth.confirmPasswordPlaceholder")}
                     value={confirmPassword}
                     onChange={(e) => {
@@ -519,7 +538,7 @@ export default function Signup() {
             </button>
 
             {otpVerified && (
-              <button type="button" className="signup-btn" onClick={handleSignup}>
+              <button type="submit" className="signup-btn">
                 {t("auth.createAccount")}
               </button>
             )}
@@ -530,7 +549,7 @@ export default function Signup() {
                 {t("auth.signInLink")}
               </span>
             </p>
-          </div>
+          </form>
         </div>
       </div>
     </div>

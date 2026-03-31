@@ -1102,27 +1102,13 @@ function buildWeeklyActivity(cow, scans) {
 
     const value = hasScan
       ? Math.round(
-          milkScore * 0.34 +
-          healthScore * 0.46 +
-          vaccinationScore * 0.2
+          milkScore * 0.3 +
+          healthScore * 0.3 +
+          vaccinationScore * 0.15 +
+          feedingScore * 0.15 +
+          activityScore * 0.1
         )
-      : 0;
-
-if (false) {
-  // 👉 NO SCAN → fallback score OR empty
-  value = null; // 👈 for empty graph
-  // OR use fallback:
-  // value = getFallbackScore(cow);
-} else {
-  value = Math.round(
-    milkScore * 0.3 +
-    healthScore * 0.3 +
-    vaccinationScore * 0.15 +
-    feedingScore * 0.15 +
-    activityScore * 0.1
-  );
-}
-
+      : getFallbackScore(cow);
     return {
       day: date.toLocaleDateString("en-US", { weekday: "short" }),
       value: clamp(value, 0, 100),

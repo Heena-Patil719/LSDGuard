@@ -196,9 +196,17 @@ export default function Login() {
             <p className="auth-subtitle">{t("auth.signInSubtitle")}</p>
           </div>
 
-          <div className="card auth-form-card">
+          <form
+            className="card auth-form-card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleLogin();
+            }}
+          >
             <div className="field-label">{t("auth.emailAddress")}</div>
             <input
+              type="email"
+              autoComplete="username"
               placeholder={t("auth.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -208,6 +216,7 @@ export default function Login() {
             <div className="password-field">
               <input
                 type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 placeholder={t("auth.passwordPlaceholder")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -220,7 +229,7 @@ export default function Login() {
               </span>
             </div>
 
-            <button className="signin-btn" onClick={handleLogin} disabled={loading}>
+            <button type="submit" className="signin-btn" disabled={loading}>
               {loading ? "Signing in..." : t("common.signIn")}
             </button>
 
@@ -230,7 +239,7 @@ export default function Login() {
               <span />
             </div>
 
-            <button className="google-btn" onClick={googleLogin}>
+            <button type="button" className="google-btn" onClick={googleLogin}>
               <img src={google} alt="google" />
               {t("auth.continueWithGoogle")}
             </button>
@@ -241,7 +250,7 @@ export default function Login() {
                 {t("auth.createAccountLink")}
               </span>
             </p>
-          </div>
+          </form>
         </div>
       </div>
     </div>
