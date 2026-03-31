@@ -1073,9 +1073,9 @@ function buildWeeklyActivity(cow, scans) {
     const hasScan = dayScans.length > 0;
     const primaryScan = dayScans.at(-1) || null;
 
-    const milkScore = getMilkScore(cow, primaryScan);
-    const healthScore = getHealthScanScore(primaryScan);
-    const vaccinationScore = getVaccinationScore(cow, primaryScan);
+    const milkScore = hasScan ? getMilkScore(cow, primaryScan) : 0;
+    const healthScore = hasScan ? getHealthScanScore(primaryScan) : 0;
+    const vaccinationScore = hasScan ? getVaccinationScore(cow, primaryScan) : 0;
     const feedingScore = 0;
     const activityScore = 0;
 
@@ -1087,7 +1087,7 @@ function buildWeeklyActivity(cow, scans) {
           feedingScore * 0.15 +
           activityScore * 0.1
         )
-      : getFallbackScore(cow);
+      : 0;
     return {
       day: date.toLocaleDateString("en-US", { weekday: "short" }),
       value: clamp(value, 0, 100),
@@ -1118,33 +1118,6 @@ function getLast7Days() {
     date.setDate(today.getDate() - (6 - index));
     return date;
   });
-}
-function getFallbackScore(cow) {
-  const milk = Number(cow?.milkProduction || 0);
-  const age = Number(cow?.ageYears || 0);
-  const done = Number(cow?.vaccinationsDone || 0);
-  const pending = Number(cow?.vaccinationsPending || 0);
-
-  let score = 60;
-
-  // milk factor
-  if (milk > 10) score += 10;
-  else if (milk > 5) score += 5;
-
-  // age factor (younger = better)
-  if (age <= 5) score += 8;
-  else if (age <= 10) score += 4;
-
-  // vaccination
-  const total = done + pending;
-  if (total > 0) {
-    score += Math.round((done / total) * 15);
-  }
-
-  // penalty for missed
-  if (pending > 0) score -= 8;
-
-  return clamp(score, 40, 90);
 }
 
 function getUserHealthScore(cows, scans) {

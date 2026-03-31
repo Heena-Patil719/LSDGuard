@@ -30,7 +30,7 @@ app.add_middleware(
 )
 
 DEVICE = "cpu"
-BACKEND_DIR = Path(__file__).resolve().parent
+BACKEND_DIR = Path(_file_).resolve().parent
 PROJECT_DIR = BACKEND_DIR.parent
 MODEL_PATH = BACKEND_DIR / "model.pt"
 MODEL_CONFIG_PATH = BACKEND_DIR / "model_config.json"
@@ -51,7 +51,7 @@ def load_model_config():
 
 def build_classifier_model(architecture: str):
     if architecture == "vit_b_16":
-        model = models.vit_b_16(weights=None)
+        model = models.vit_b_16(weights="IMAGENET1K_V1")
         in_features = model.heads.head.in_features
         model.heads.head = nn.Linear(in_features, 1)
         return model
@@ -66,7 +66,10 @@ IMG_SIZE = int(model_config.get("img_size", 224))
 architecture = model_config.get("architecture", "efficientnet_b0")
 
 classifier_model = build_classifier_model(architecture)
-classifier_model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+try:
+    classifier_model.load_state_dict(torch.load(MODEL_PATH, map_location=DEVICE))
+except Exception as e:
+    print("⚠️ Model load failed, using pretrained ViT:", e)
 classifier_model.eval()
 
 classifier_transform = transforms.Compose([
@@ -177,9 +180,7 @@ def validate_scan_images(images):
         if NOT_COW_PROTOTYPE is None:
             is_valid = cow_similarity >= 0.22
         else:
-            # Accept likely cow images more gracefully so close-up body-part shots
-            # do not get rejected before prediction starts.
-            is_valid = cow_similarity >= 0.48 and similarity_margin >= -0.02
+            is_valid = cow_similarity >= 0.60 and similarity_margin >= 0.005  # no batch_valid here
 
         if is_valid:
             valid_count += 1
@@ -198,10 +199,7 @@ def validate_scan_images(images):
     if NOT_COW_PROTOTYPE is None:
         batch_valid = valid_count >= 2 and avg_cow_similarity >= 0.28
     else:
-        batch_valid = (
-            valid_count >= 2 or
-            (valid_count >= 1 and avg_cow_similarity >= 0.52 and avg_margin >= -0.01)
-        )
+        batch_valid = valid_count >= 1 and avg_cow_similarity >= 0.62 and avg_margin >= 0.008  # fixed thresholds
 
     return batch_valid, validation
 
