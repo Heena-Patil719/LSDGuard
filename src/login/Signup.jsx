@@ -364,25 +364,25 @@ export default function Signup() {
           <div className="auth-metric-grid">
             <div>
               <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
-                {statsLoading ? t("common.loading") : stats.farmers}
+                {statsLoading ? <span className="auth-metric-skeleton" aria-hidden="true" /> : stats.farmers}
               </strong>
               <span>{t("auth.farmers")}</span>
             </div>
             <div>
               <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
-                {statsLoading ? t("common.loading") : stats.scans}
+                {statsLoading ? <span className="auth-metric-skeleton" aria-hidden="true" /> : stats.scans}
               </strong>
               <span>{t("auth.scans")}</span>
             </div>
             <div>
               <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
-                {statsLoading ? t("common.loading") : stats.states}
+                {statsLoading ? <span className="auth-metric-skeleton" aria-hidden="true" /> : stats.states}
               </strong>
               <span>{t("auth.states")}</span>
             </div>
             <div>
               <strong className={statsLoading ? "auth-metric-value loading" : "auth-metric-value"}>
-                {statsLoading ? t("common.loading") : stats.accuracy}
+                {statsLoading ? <span className="auth-metric-skeleton" aria-hidden="true" /> : stats.accuracy}
               </strong>
               <span>{t("auth.accuracy")}</span>
             </div>
