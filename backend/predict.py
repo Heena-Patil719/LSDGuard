@@ -263,7 +263,10 @@ async def predict(images: List[UploadFile] = File(...)):
     # ✅ Validate cow images
     batch_valid, validation_scores = validate_scan_images(pil_images)
     if not batch_valid:
-        raise HTTPException(status_code=400, detail="Plz put cow images only.")
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload cow images only."
+        )
 
     scores = []
     visibility_scores = []

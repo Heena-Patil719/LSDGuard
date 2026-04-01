@@ -42,8 +42,10 @@ router.post("/predict", upload.array("images"), async (req, res) => {
           ? hfResponse.data.detail || hfResponse.data.message || null
           : null;
       const normalizedDetail =
-        (upstreamDetail || "").includes("Plz put cow images only.")
-          ? "Add cow images only."
+        ["Plz put cow images only.", "Please upload cow images only."].includes(
+          upstreamDetail || ""
+        )
+          ? "Please upload cow images only."
           : upstreamDetail;
       const errorText =
         typeof hfResponse.data === "string"

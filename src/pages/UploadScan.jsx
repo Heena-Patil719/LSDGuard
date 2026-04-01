@@ -215,6 +215,7 @@ export default function UploadScan() {
   const handleUpload = (e, part) => {
     const file = e.target.files[0];
     if (!file) return;
+    setScanError(null);
     setImages((prev) => ({ ...prev, [part]: file }));
   };
 
@@ -222,10 +223,12 @@ export default function UploadScan() {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
     if (!file) return;
+    setScanError(null);
     setImages((prev) => ({ ...prev, [part]: file }));
   };
 
   const removeImage = (part) => {
+    setScanError(null);
     setImages((prev) => ({ ...prev, [part]: null }));
   };
 
