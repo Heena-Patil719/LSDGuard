@@ -15,16 +15,9 @@ from typing import List
 
 app = FastAPI()
 
-cors_origins = os.getenv("ML_CORS_ORIGINS", "*").strip()
-allow_origins = (
-    ["*"]
-    if cors_origins == "*"
-    else [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
-)
-
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allow_origins,
+    allow_origins=["http://localhost:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -167,36 +160,39 @@ def similarity_scores(img: Image.Image):
     return cow_similarity, not_cow_similarity
 
 def validate_scan_images(images):
+    """
+    Validate by REJECTING HIGH similarity (posters), ACCEPTING LOW-to-MODERATE (real cows).
+    
+    Insight from testing:
+    - Posters: similarity = 0.66+ (high) → REJECT
+    - Real cows: similarity = 0.45-0.57 (moderate) → ACCEPT
+    - The metric is inverted from expectations!
+    """
     validation = []
     valid_count = 0
 
-    for img in images:
-        cow_similarity, not_cow_similarity = similarity_scores(img)
-        similarity_margin = cow_similarity - not_cow_similarity
+    for idx, img in enumerate(images):
+        cow_similarity, _ = similarity_scores(img)
+        print(f"Image {idx+1} similarity score: {cow_similarity:.4f}")
 
-        if NOT_COW_PROTOTYPE is None:
-            is_valid = cow_similarity >= 0.22
-        else:
-            is_valid = cow_similarity >= 0.60 and similarity_margin >= 0.005  # no batch_valid here
+        # INVERTED LOGIC: Reject high scores (posters), accept low-moderate (real cows)
+        # Acceptable range: 0.30 to 0.62 (rejects posters at 0.66+)
+        is_valid = 0.30 <= cow_similarity <= 0.62
 
         if is_valid:
             valid_count += 1
 
         validation.append({
             "cow_similarity": round(cow_similarity, 4),
-            "not_cow_similarity": round(not_cow_similarity, 4),
-            "margin": round(similarity_margin, 4),
             "valid": is_valid,
         })
 
-    avg_cow_similarity = sum(item["cow_similarity"] for item in validation) / len(validation)
-    avg_not_cow_similarity = sum(item["not_cow_similarity"] for item in validation) / len(validation)
-    avg_margin = avg_cow_similarity - avg_not_cow_similarity
+    avg_similarity = sum(item["cow_similarity"] for item in validation) / len(validation)
+    print(f"Average similarity: {avg_similarity:.4f}")
+    print(f"Valid images: {valid_count}/{len(images)}")
 
-    if NOT_COW_PROTOTYPE is None:
-        batch_valid = valid_count >= 2 and avg_cow_similarity >= 0.28
-    else:
-        batch_valid = valid_count >= 1 and avg_cow_similarity >= 0.62 and avg_margin >= 0.008  # fixed thresholds
+    # Require ALL images to be in valid range
+    batch_valid = valid_count == len(images)
 
     return batch_valid, validation
 
@@ -260,13 +256,14 @@ async def predict(images: List[UploadFile] = File(...)):
         image_bytes_list.append(data)
         pil_images.append(load_image(data))
 
-    # ✅ Validate cow images
+    # ✅ Validate images: reject posters, accept real cows
+    # Key insight: Posters score HIGH (0.66+), Real cows score LOW (0.45-0.49)
+    # So we REJECT high scores and ACCEPT low-to-moderate scores
     batch_valid, validation_scores = validate_scan_images(pil_images)
     if not batch_valid:
-        raise HTTPException(
-            status_code=400,
-            detail="Please upload cow images only."
-        )
+        raise HTTPException(status_code=400, detail="Please upload only cow images.")
+    
+    print("✅ Validation passed - proceeding with LSD detection")
 
     scores = []
     visibility_scores = []
@@ -301,7 +298,7 @@ async def predict(images: List[UploadFile] = File(...)):
     avg_score = round(sum(scores) / len(scores), 1)
 
     return {
-        "num_images": len(images),  # NEW 🔥
+        "num_images": len(images),
         "lsd_percent": max_score,
         "avg_score": avg_score,
         "per_image": scores,
