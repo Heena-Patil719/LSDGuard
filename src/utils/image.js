@@ -20,15 +20,43 @@ export const fileBase = resolveBackendBase();
 export const apiBase = `${fileBase}/api`;
 
 const asArray = (value) => value.filter(Boolean);
+const isAbsoluteUrl = (value) =>
+  typeof value === "string" &&
+  (value.startsWith("http://") || value.startsWith("https://"));
 
-export const getUploadedFileUrl = (value) => {
+const normalizeUploadValue = (value) => {
   if (!value || typeof value !== "string") return "";
 
-  if (value.startsWith("http://") || value.startsWith("https://")) {
-    return value;
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  if (isAbsoluteUrl(trimmed)) return trimmed;
+
+  const normalized = trimmed.replace(/\\/g, "/");
+  const uploadsIndex = normalized.toLowerCase().lastIndexOf("/uploads/");
+
+  if (uploadsIndex >= 0) {
+    return normalized.slice(uploadsIndex + "/uploads/".length);
   }
 
-  return `${fileBase}/uploads/${encodeURIComponent(value)}`;
+  if (normalized.toLowerCase().startsWith("uploads/")) {
+    return normalized.slice("uploads/".length);
+  }
+
+  return normalized.replace(/^\/+/, "");
+};
+
+export const getUploadedFileUrl = (value) => {
+  const normalized = normalizeUploadValue(value);
+
+  if (!normalized) return "";
+  if (isAbsoluteUrl(normalized)) return normalized;
+
+  return normalized
+    .split("/")
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .reduce((url, segment) => `${url}/${segment}`, `${fileBase}/uploads`);
 };
 
 export const getCowImageValue = (cow) => {

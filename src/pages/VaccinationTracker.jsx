@@ -2,16 +2,22 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowLeft, CalendarDays, CheckCircle2, Clock3, Syringe } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { useTranslatedTexts } from "../hooks/useTranslatedText";
+import { apiBase, getCowImageUrl } from "../utils/image";
 
 export default function VaccinationTracker() {
   const navigate = useNavigate();
-  const { t, translateCowName } = useLanguage();
-  const formatCowName = (name) => translateCowName(name);
+  const { t } = useLanguage();
   const [cows, setCows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("all");
   const [savingCowId, setSavingCowId] = useState("");
   const [scheduleDrafts, setScheduleDrafts] = useState({});
+  const translatedNames = useTranslatedTexts(cows.map((cow) => cow.cowName));
+  const translatedNameMap = new Map(
+    cows.map((cow, index) => [cow.cowName, translatedNames[index] || cow.cowName]),
+  );
+  const formatCowName = (name) => translatedNameMap.get(name) || name || t("common.cow");
   const filters = [
     { key: "all", label: t("tracker.all") },
     { key: "today", label: t("tracker.dueToday") },
@@ -33,7 +39,7 @@ export default function VaccinationTracker() {
     }
 
     try {
-      const res = await fetch(`http://localhost:5000/api/cow/user/${user._id}`);
+      const res = await fetch(`${apiBase}/cow/user/${user._id}`);
       const data = await res.json();
       const nextCows = Array.isArray(data) ? data : [];
 
@@ -127,13 +133,13 @@ export default function VaccinationTracker() {
     setSavingCowId(cowId);
 
     try {
-      const res = await fetch(`http://localhost:5000/api/cow/${cowId}/vaccination/complete`, {
+      const res = await fetch(`${apiBase}/cow/${cowId}/vaccination/complete`, {
         method: "PUT",
       });
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || "Failed to complete vaccination");
+        throw new Error(data.message || t("tracker.completeFailed"));
       }
 
       setCows((prev) => prev.map((cow) => (cow._id === cowId ? data : cow)));
@@ -147,7 +153,7 @@ export default function VaccinationTracker() {
       }));
     } catch (err) {
       console.error(err);
-      alert(err.message || "Failed to complete vaccination");
+      alert(err.message || t("tracker.completeFailed"));
     } finally {
       setSavingCowId("");
     }
@@ -161,19 +167,19 @@ export default function VaccinationTracker() {
     const pendingCount = Math.max(0, Number(draft.vaccinationsPending || 0));
 
     if (pendingCount > 0 && !draft.pendingVaccinationDate) {
-      alert("Please choose a vaccination date and time.");
+      alert(t("tracker.chooseDateTime"));
       return;
     }
 
     if (pendingCount > 0 && !draft.pendingVaccinationDoctor.trim()) {
-      alert("Please enter the doctor name.");
+      alert(t("tracker.enterDoctorName"));
       return;
     }
 
     setSavingCowId(cowId);
 
     try {
-      const res = await fetch(`http://localhost:5000/api/cow/${cowId}/vaccination/schedule`, {
+      const res = await fetch(`${apiBase}/cow/${cowId}/vaccination/schedule`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -188,7 +194,7 @@ export default function VaccinationTracker() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || "Failed to save vaccination reminder");
+        throw new Error(data.message || t("tracker.saveFailed"));
       }
 
       setCows((prev) => prev.map((cow) => (cow._id === cowId ? data : cow)));
@@ -202,7 +208,7 @@ export default function VaccinationTracker() {
       }));
     } catch (err) {
       console.error(err);
-      alert(err.message || "Failed to save vaccination reminder");
+      alert(err.message || t("tracker.saveFailed"));
     } finally {
       setSavingCowId("");
     }
@@ -272,9 +278,9 @@ export default function VaccinationTracker() {
               <div key={item._id} style={styles.card}>
                 <div style={styles.cardTop}>
                   <div style={styles.avatarWrap}>
-                    {item.photo ? (
+                    {getCowImageUrl(item) ? (
                       <img
-                        src={`http://localhost:5000/uploads/${item.photo}`}
+                        src={getCowImageUrl(item)}
                         alt={formatCowName(item.cowName)}
                         style={styles.avatar}
                       />
@@ -298,7 +304,7 @@ export default function VaccinationTracker() {
                     </div>
                     <div style={styles.metaLine}>
                       {item.hasValidDueDate
-                        ? `${t("tracker.nextDose")}: ${formatDate(item.dueDate)} at ${formatTime(item.dueDate)}`
+                        ? `${t("tracker.nextDose")}: ${formatDate(item.dueDate)} ${t("common.at")} ${formatTime(item.dueDate)}`
                         : item.pendingCount > 0
                           ? t("tracker.nextDoseMissing")
                           : t("tracker.allComplete")}
@@ -310,9 +316,18 @@ export default function VaccinationTracker() {
                 </div>
 
                 <div style={styles.cardMetrics}>
-                  <MetricPill label={t("tracker.gender")} value={item.gender} />
-                  <MetricPill label={t("tracker.age")} value={`${item.ageYears || 0}y ${item.ageMonths || 0}m`} />
-                  <MetricPill label={t("tracker.milk")} value={`${item.milkProduction || 0} L/day`} />
+                  <MetricPill
+                    label={t("tracker.gender")}
+                    value={item.gender === "Male" ? t("common.male") : t("common.female")}
+                  />
+                  <MetricPill
+                    label={t("tracker.age")}
+                    value={`${item.ageYears || 0}${t("common.yearsShort")} ${item.ageMonths || 0}${t("common.monthsShort")}`}
+                  />
+                  <MetricPill
+                    label={t("tracker.milk")}
+                    value={`${item.milkProduction || 0} ${t("common.litersPerDay")}`}
+                  />
                 </div>
 
                 <div style={styles.scheduleCard}>
@@ -338,7 +353,7 @@ export default function VaccinationTracker() {
                         onChange={(e) =>
                           updateDraft(item._id, "pendingVaccinationDoctor", e.target.value)
                         }
-                        placeholder="e.g. Dr. Sharma"
+                        placeholder={t("tracker.doctorPlaceholder")}
                         style={styles.input}
                       />
                     </div>

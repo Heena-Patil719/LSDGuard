@@ -23,6 +23,7 @@ export default function EditProfile() {
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
   const [imageBroken, setImageBroken] = useState(false);
+  const [selectedFileName, setSelectedFileName] = useState(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const resolvedPreview = useResolvedImage(preview);
 
@@ -75,8 +76,11 @@ export default function EditProfile() {
 
   const handlePhoto = (e) => {
     const file = e.target.files[0];
+    if (!file) return;
     setPhoto(file);
-    setPreview(file ? URL.createObjectURL(file) : null);
+    setSelectedFileName(file.name);
+    const objectUrl = URL.createObjectURL(file);
+    setPreview(objectUrl);
     setImageBroken(false);
   };
 
@@ -89,7 +93,7 @@ export default function EditProfile() {
 
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
-      alert("Location is not supported on this device.");
+      alert(t("auth.locationNotSupported"));
       return;
     }
 
@@ -163,10 +167,22 @@ export default function EditProfile() {
       }
 
       localStorage.setItem("user", JSON.stringify(data));
+
+      // Reflect updated form fields from server response
+      setForm({
+        name: data.name || "",
+        mobile: data.mobile || "",
+        email: data.email || "",
+        location: data.location || data.village || "",
+        role: data.role || "Farmer",
+      });
+
+      // Show the newly saved photo (already previewed) or the server image
       setPreview(photo ? preview : getUserProfileImageUrl(data));
       setImageBroken(false);
+      setPhoto(null);
+      setSelectedFileName(null);
       alert(t("profile.updated"));
-      navigate("/home");
     } catch (err) {
       console.error(err);
       alert(t("profile.serverError"));
@@ -192,16 +208,31 @@ export default function EditProfile() {
             <img
               src={resolvedPreview}
               style={styles.avatar}
-              alt="profile"
+              alt={t("common.profileImageAlt")}
               onError={() => setImageBroken(true)}
             />
           ) : (
             <div style={styles.avatarPlaceholder}>FP</div>
           )}
-          <label style={styles.uploadBtn}>
-            {t("profile.changePhoto")}
-            <input type="file" accept="image/*" onChange={handlePhoto} style={{ display: "none" }} />
-          </label>
+
+          <div style={styles.uploadArea}>
+            {selectedFileName && (
+              <div style={styles.fileName} title={selectedFileName}>
+                📎 {selectedFileName.length > 20
+                  ? selectedFileName.slice(0, 18) + "…"
+                  : selectedFileName}
+              </div>
+            )}
+            <label style={styles.uploadBtn}>
+              {t("profile.changePhoto")}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhoto}
+                style={{ display: "none" }}
+              />
+            </label>
+          </div>
         </div>
 
         <div style={styles.formGrid}>
@@ -251,7 +282,7 @@ export default function EditProfile() {
                 onClick={handleUseMyLocation}
                 disabled={locationLoading}
               >
-                {locationLoading ? "Locating..." : "Use My Location"}
+                {locationLoading ? t("common.locating") : t("common.useMyLocation")}
               </button>
             </div>
           </label>
@@ -341,6 +372,24 @@ const styles = {
     border: "1px solid var(--app-border)",
     fontWeight: "800",
     color: "var(--text-secondary)",
+  },
+  uploadArea: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+  },
+  fileName: {
+    fontSize: "12px",
+    color: "var(--text-secondary)",
+    background: "var(--surface-soft)",
+    border: "1px dashed var(--muted-border)",
+    borderRadius: "8px",
+    padding: "4px 10px",
+    maxWidth: "180px",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    fontWeight: "600",
   },
   uploadBtn: {
     padding: "10px 12px",

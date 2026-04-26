@@ -2,22 +2,9 @@ const express = require("express");
 const Cow = require("../models/Cow");
 const User = require("../models/User");
 const Scan = require("../models/Scan");
-const multer = require("multer");
-const path = require("path");
+const upload = require("../config/multer");
 
 const router = express.Router();
-
-/* ================= MULTER CONFIG ================= */
-const storage = multer.diskStorage({
-  destination: function (_req, _file, cb) {
-    cb(null, "uploads/");
-  },
-  filename: function (_req, file, cb) {
-    cb(null, Date.now() + "-" + file.originalname);
-  },
-});
-
-const upload = multer({ storage });
 
 /* ================= ADD COW ================= */
 router.post(
@@ -41,6 +28,8 @@ router.post(
         vaccinationsPending,
         pendingVaccinationDate,
         pendingVaccinationDoctor,
+        lastVaccinationDate,
+        lastVaccinationDoctor,
         vaccinationSlots, // NEW — JSON string from frontend
       } = req.body;
 
@@ -76,7 +65,7 @@ router.post(
       }
 
       /* ================= FILE HANDLING ================= */
-      const photoFile = req.files?.photo?.[0]?.filename;
+      const photoFile = req.files?.photo?.[0]?.path;
       if (!photoFile) {
         return res.status(400).json({ message: "Photo is required" });
       }
@@ -99,9 +88,16 @@ router.post(
         pendingCount > 0 && pendingVaccinationDate
           ? new Date(pendingVaccinationDate)
           : null;
+      const parsedLastVaccinationDate =
+        lastVaccinationDate
+          ? new Date(lastVaccinationDate)
+          : null;
 
       if (parsedPendingDate && Number.isNaN(parsedPendingDate.getTime())) {
         return res.status(400).json({ message: "Invalid pending vaccination date" });
+      }
+      if (parsedLastVaccinationDate && Number.isNaN(parsedLastVaccinationDate.getTime())) {
+        return res.status(400).json({ message: "Invalid last vaccination date" });
       }
 
       /* ================= CREATE COW ================= */
@@ -119,10 +115,12 @@ router.post(
         pendingVaccinationDate: parsedPendingDate,
         pendingVaccinationDoctor:
           pendingCount > 0 ? (pendingVaccinationDoctor || "").trim() : "",
+        lastVaccinationDate: parsedLastVaccinationDate,
+        lastVaccinationDoctor: (lastVaccinationDoctor || "").trim(),
         vaccinationSlots: parsedSlots,
         photo: photoFile,
         healthReport: req.files?.healthReport
-          ? req.files.healthReport[0].filename
+          ? req.files.healthReport[0].path
           : null,
       });
 
@@ -139,8 +137,21 @@ router.post(
 /* ================= GET USER COWS ================= */
 router.get("/user/:userId", async (req, res) => {
   try {
-    console.log("📥 Fetching cows for:", req.params.userId);
-    const cows = await Cow.find({ owner: req.params.userId });
+    const { userId } = req.params;
+    console.log("📥 Fetching cows for:", userId);
+
+    const user = await User.findById(userId).select("name");
+    const query = user
+      ? {
+          $or: [
+            { owner: user._id },
+            { owner: userId },
+            { ownerName: user.name },
+          ],
+        }
+      : { owner: userId };
+
+    const cows = await Cow.find(query).sort({ createdAt: -1 });
     // Backfill doctorReports with existing healthReport if missing
     const saveOps = [];
     cows.forEach((c) => {
@@ -195,15 +206,16 @@ router.post(
         return res.status(400).json({ message: "No report file provided" });
       }
 
-      const filename = fileField.filename;
-      cow.healthReport = filename; // keep last uploaded as primary
+      const previousPrimary = cow.healthReport;
+      const fileUrl = fileField.path;
+      cow.healthReport = fileUrl;
       if (!Array.isArray(cow.doctorReports)) cow.doctorReports = [];
       // seed with previous primary if missing
-      if (cow.healthReport && !cow.doctorReports.includes(cow.healthReport)) {
-        cow.doctorReports.push(cow.healthReport);
+      if (previousPrimary && !cow.doctorReports.includes(previousPrimary)) {
+        cow.doctorReports.push(previousPrimary);
       }
-      if (!cow.doctorReports.includes(filename)) {
-        cow.doctorReports.push(filename);
+      if (!cow.doctorReports.includes(fileUrl)) {
+        cow.doctorReports.push(fileUrl);
       }
       await cow.save();
 

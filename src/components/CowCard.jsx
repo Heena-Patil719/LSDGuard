@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { useTranslatedText } from "../hooks/useTranslatedText";
+import { getCowImageUrl } from "../utils/image";
 
 export default function CowCard({ cow }) {
-  const { t, translateCowName } = useLanguage();
-  const displayName = translateCowName(cow.cowName);
+  const { t } = useLanguage();
+  const displayName = useTranslatedText(cow.cowName);
 
   return (
     <div
@@ -14,8 +16,8 @@ export default function CowCard({ cow }) {
         borderRadius: "8px",
       }}
     >
-      {cow.photo && (
-        <img src={`http://localhost:5000/uploads/${cow.photo}`} width="150" alt={displayName} />
+      {getCowImageUrl(cow) && (
+        <img src={getCowImageUrl(cow)} width="150" alt={displayName} />
       )}
 
       <h3>{displayName}</h3>

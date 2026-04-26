@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { useTranslatedTexts } from "../hooks/useTranslatedText";
+import { apiBase, getCowImageUrl } from "../utils/image";
 
 export default function CowsPage() {
   const [cows, setCows] = useState([]);
   const [genderFilter, setGenderFilter] = useState("all");
 
   const navigate = useNavigate();
-  const { t, translateCowName } = useLanguage();
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const { t } = useLanguage();
+  const translatedNames = useTranslatedTexts(cows.map((cow) => cow.cowName));
+  const translatedNameMap = new Map(
+    cows.map((cow, index) => [cow.cowName, translatedNames[index] || cow.cowName]),
+  );
 
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -18,12 +21,12 @@ export default function CowsPage() {
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
 
-      fetch(`${fileBase}/api/cow/user/${parsedUser._id}`)
+      fetch(`${apiBase}/cow/user/${parsedUser._id}`)
         .then((res) => res.json())
         .then((data) => setCows(Array.isArray(data) ? data : []))
         .catch((err) => console.error("Fetch cows failed", err));
     }
-  }, [fileBase]);
+  }, []);
 
   const totalCows = cows.length;
   const maleCount = cows.filter((c) => c.gender === "Male").length;
@@ -39,7 +42,7 @@ export default function CowsPage() {
     if (!confirmDelete) return;
 
     try {
-      const res = await fetch(`${fileBase}/api/cow/${cowId}`, {
+      const res = await fetch(`${apiBase}/cow/${cowId}`, {
         method: "DELETE",
       });
 
@@ -99,7 +102,7 @@ export default function CowsPage() {
             </div>
           ) : (
             filteredCows.map((cow) => {
-              const displayName = translateCowName(cow.cowName);
+              const displayName = translatedNameMap.get(cow.cowName) || cow.cowName;
               const fallbackInitial = (displayName || t("common.cowInitial")).charAt(0);
 
               return (
@@ -111,7 +114,7 @@ export default function CowsPage() {
                   <div style={styles.avatarWrap}>
                     {cow.photo ? (
                       <img
-                        src={`${fileBase}/uploads/${encodeURIComponent(cow.photo)}`}
+                        src={getCowImageUrl(cow)}
                         alt={displayName}
                         style={styles.avatar}
                       />

@@ -48,6 +48,17 @@ per_image: { type: [Number], default: [] },
 per_image_severity: { type: [String], default: [] },
 visibility_scores: { type: [mongoose.Schema.Types.Mixed], default: [] },
 reportDate: { type: String, default: "" },
+remedies: {
+type: [{
+title: { type: String, default: "" },
+purpose: { type: String, default: "" },
+steps: { type: String, default: "" },
+evidence: { type: String, default: "" }
+}],
+default: []
+},
+remedySource: { type: String, default: "static" },
+remedyModel: { type: String, default: "" },
 
 // Generated PDF report filename
 reportFile: { type: String, default: "" },

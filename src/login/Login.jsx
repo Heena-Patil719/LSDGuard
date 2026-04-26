@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./login.css";
-import loginImg from "../images/login.png";
+import loginImg from "../images/login-cute-cow.png";
 import google from "../images/google.png";
+import { RotateCw } from "lucide-react";
 import {
   signInWithPopup,
   signInWithRedirect,
@@ -16,6 +17,11 @@ const API_BASE =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
   "http://localhost:5000";
 
+function generateCaptcha(length = 6) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -24,6 +30,13 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [captchaCode, setCaptchaCode] = useState(() => generateCaptcha());
+  const [captchaInput, setCaptchaInput] = useState("");
+
+  const refreshCaptcha = () => {
+    setCaptchaCode(generateCaptcha());
+    setCaptchaInput("");
+  };
 
   const resolveGoogleProfile = async (result, credential) => {
     const providerData = Array.isArray(result.user?.providerData)
@@ -96,7 +109,6 @@ export default function Login() {
     navigate("/home");
   };
 
-  /* ================= GOOGLE REDIRECT ================= */
   useEffect(() => {
     getRedirectResult(auth)
       .then(async (result) => {
@@ -110,10 +122,15 @@ export default function Login() {
       });
   }, [navigate]);
 
-  /* ================= LOGIN FUNCTION ================= */
   const handleLogin = async () => {
     if (!email || !password) {
       alert("Please enter email and password");
+      return;
+    }
+
+    if (captchaInput.trim() !== captchaCode) {
+      alert(t("auth.invalidCaptcha"));
+      refreshCaptcha();
       return;
     }
 
@@ -130,7 +147,7 @@ export default function Login() {
 
       const data = await response.json();
 
-      console.log("Response 👉", data);
+      console.log("Response ->", data);
 
       if (response.ok) {
         localStorage.setItem("user", JSON.stringify(data.user));
@@ -143,16 +160,14 @@ export default function Login() {
       } else {
         alert(data.message || "Login failed");
       }
-
     } catch (error) {
-      console.error("Login Error 👉", error);
+      console.error("Login Error ->", error);
       alert("Server error. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  /* ================= GOOGLE LOGIN ================= */
   const googleLogin = async () => {
     try {
       if (window.innerWidth < 768) {
@@ -179,7 +194,9 @@ export default function Login() {
 
       <div className="auth-shell">
         <div className="auth-visual">
-          <img src={loginImg} className="auth-hero-image" alt="login" />
+          <div className="auth-hero-wrap">
+            <img src={loginImg} className="auth-hero-image" alt="login" />
+          </div>
           <div className="auth-visual-card">
             <h2>{t("auth.loginVisualTitle")}</h2>
             <p>{t("auth.loginVisualText")}</p>
@@ -222,6 +239,37 @@ export default function Login() {
                 {showPassword ? t("auth.hide") : t("auth.show")}
               </span>
             </div>
+
+            <div className="field-label">{t("auth.captchaLabel")}</div>
+            <p className="auth-helper-text">{t("auth.solveCaptcha")}</p>
+            <div className="captcha-row">
+              <div className="captcha-box" aria-label={t("auth.captchaLabel")}>
+                {captchaCode}
+              </div>
+              <button
+                type="button"
+                className="captcha-refresh"
+                onClick={refreshCaptcha}
+                aria-label={t("auth.refreshCaptcha")}
+                title={t("auth.refreshCaptcha")}
+              >
+                <RotateCw size={16} />
+                <span>{t("auth.refreshCaptcha")}</span>
+              </button>
+            </div>
+            <input
+              placeholder={t("auth.captchaPlaceholder")}
+              value={captchaInput}
+              onChange={(e) => setCaptchaInput(e.target.value)}
+            />
+
+            <button
+              type="button"
+              className="forgot-link"
+              onClick={() => navigate("/forgot-password")}
+            >
+              {t("auth.forgotPassword")}
+            </button>
 
             <button className="signin-btn" onClick={handleLogin} disabled={loading}>
               {loading ? "Signing in..." : t("common.signIn")}

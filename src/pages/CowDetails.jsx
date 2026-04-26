@@ -4,6 +4,8 @@ import { getCow, getCowScans } from "../services/api";
 import ScanCard from "../components/ScanCard";
 import { useLanguage } from "../context/useLanguage";
 import { useRef } from "react";
+import { apiBase, getCowImageUrl } from "../utils/image";
+import { useTranslatedText } from "../hooks/useTranslatedText";
 
 export default function CowDetails() {
   const { id } = useParams();
@@ -19,11 +21,8 @@ export default function CowDetails() {
   const [reportUploading, setReportUploading] = useState(false);
   const [reportError, setReportError] = useState(null);
   const reportInputRef = useRef(null);
-  const { t, translateCowName } = useLanguage();
-
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const { t } = useLanguage();
+  const displayName = useTranslatedText(cow?.cowName || "");
 
   useEffect(() => {
     loadData();
@@ -68,7 +67,7 @@ export default function CowDetails() {
       form.append("healthReport", file);
       form.append("file", file);
       form.append("cowId", id);
-      const res = await fetch(`http://localhost:5000/api/cow/${id}/report`, {
+      const res = await fetch(`${apiBase}/cow/${id}/report`, {
         method: "POST",
         body: form,
       });
@@ -107,7 +106,6 @@ export default function CowDetails() {
   );
   if (!cow) return <h2 style={{ padding: "20px", color: "var(--text)" }}>{t("cowDetails.loading")}</h2>;
 
-  const displayName = translateCowName(cow.cowName);
   const doctorReports = (() => {
     const arr = Array.isArray(cow.doctorReports) ? [...cow.doctorReports] : [];
     if (cow.healthReport && !arr.includes(cow.healthReport)) arr.unshift(cow.healthReport);
@@ -195,9 +193,9 @@ export default function CowDetails() {
             <h2 style={styles.heroTitle}>{displayName}</h2>
             <p style={styles.heroText}>{t("cowDetails.heroText")}</p>
           </div>
-          {cow.photo && (
+          {getCowImageUrl(cow) && (
             <img
-              src={`${fileBase}/uploads/${encodeURIComponent(cow.photo)}`}
+              src={getCowImageUrl(cow)}
               alt={displayName}
               style={styles.heroImage}
             />

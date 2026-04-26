@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getCow, getCowScans } from "../services/api";
 import { useLanguage } from "../context/useLanguage";
+import { useTranslatedText } from "../hooks/useTranslatedText";
+import { getUploadedFileUrl } from "../utils/image";
 
 export default function CowReports() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { t, translateCowName } = useLanguage();
+  const { t } = useLanguage();
 
   const [cow, setCow] = useState(null);
   const [scans, setScans] = useState([]);
@@ -16,10 +18,8 @@ export default function CowReports() {
   const [showAllAppReports, setShowAllAppReports] = useState(false);
   const [actionError, setActionError] = useState(null);
   const [openingScanId, setOpeningScanId] = useState(null);
-
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const [previewImage, setPreviewImage] = useState(null);
+  const displayName = useTranslatedText(cow?.cowName || "");
 
   useEffect(() => {
     loadReports();
@@ -36,7 +36,7 @@ export default function CowReports() {
       setError(null);
     } catch (err) {
       console.error(err);
-      setError(t("cowDetails.fetchFailed", "Failed to load reports"));
+      setError(t("cowReports.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -44,7 +44,7 @@ export default function CowReports() {
 
   const handleDeleteDoctorReport = async (file) => {
     const confirmed = window.confirm(
-      t("cowDetails.confirmDeleteReport", "Delete this report?"),
+      t("cowReports.confirmDeleteReport"),
     );
     if (!confirmed) return;
 
@@ -110,38 +110,80 @@ export default function CowReports() {
     }
   };
 
+  const buildRemedies = (severity, symptoms = {}) => {
+    const level = (severity || "None").toString().toLowerCase();
+    const flags = symptoms || {};
+    const commonTopical = {
+      title: "Neem + Turmeric Paste",
+      steps:
+        "Grind neem leaves, mix with turmeric + little coconut/sesame oil; clean lesions and dab once daily.",
+      purpose: "Topical antimicrobial + anti-inflammatory support.",
+      evidence: "Ethnoveterinary use of neem/turmeric on cattle skin lesions.",
+    };
+    const garlicOil = {
+      title: "Garlic-Neem Oil Dab",
+      steps:
+        "Warm coconut/sesame oil with crushed garlic + neem leaves; cool, strain, dab to protect lesions and repel flies.",
+      purpose: "Protects wounds and discourages secondary infection.",
+      evidence: "Traditional livestock wound dressing.",
+    };
+    const kadha = {
+      title: "Herbal Support Drink",
+      steps:
+        "Crush tulsi + neem + garlic + black pepper; mix with jaggery and water; offer small cup with feed once daily.",
+      purpose: "Immune support while awaiting veterinary care.",
+      evidence: "Oral herbal mixtures noted in LSD field guidance.",
+    };
+    if (level === "severe") return [commonTopical, garlicOil, kadha];
+    if (level === "moderate") return [commonTopical, kadha];
+    if (level === "mild") return [commonTopical];
+    const anySkin =
+      flags.discharge || flags.fever || flags.eatingLess || flags.milkReduced;
+    return anySkin ? [commonTopical] : [];
+  };
+
   const handleOpenAppReport = async (scan) => {
     setActionError(null);
     setOpeningScanId(scan._id);
 
     try {
-      const res = await fetch(
-        `http://localhost:5000/api/scan/${scan._id}/report/regenerate`,
-        { method: "POST" },
-      );
+      const created = new Date(scan.createdAt);
+      const severityLabel = (scan.severity || "None").toString();
+      const symptoms = {
+        fever: scan.symptom_fever || scan.earlySymptoms?.fever,
+        milkReduced: scan.symptom_milkReduced || scan.earlySymptoms?.milkReduced,
+        eatingLess: scan.symptom_eatingLess || scan.earlySymptoms?.eatingLess,
+        discharge: scan.symptom_discharge || scan.earlySymptoms?.discharge,
+      };
+      const remedies =
+        Array.isArray(scan.remedies) && scan.remedies.length > 0
+          ? scan.remedies
+          : buildRemedies(severityLabel, symptoms);
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || data.error || "Could not open report");
-      }
-
-      const data = await res.json();
-      const reportFile = data.reportFile || scan.reportFile;
-      if (!reportFile) {
-        throw new Error("No report file available");
-      }
-
-      setScans((prev) =>
-        prev.map((item) =>
-          item._id === scan._id ? { ...item, reportFile } : item,
-        ),
-      );
-
-      window.open(
-        `${fileBase}/uploads/${encodeURIComponent(reportFile)}`,
-        "_blank",
-        "noopener,noreferrer",
-      );
+      navigate(`/scan-result/${scan.cowId || id}`, {
+        state: {
+          cowId: scan.cowId || id,
+          lsd_percent: scan.lsd_percent ?? scan.avg_score ?? 0,
+          severity: severityLabel.charAt(0).toUpperCase() + severityLabel.slice(1),
+          per_image: scan.per_image,
+          per_image_severity: scan.per_image_severity,
+          visibility_scores: scan.visibility_scores,
+          reportDate: created.toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          }),
+          village: scan.villageName || cow?.ownerName || "Unknown",
+          villageName: scan.villageName || "",
+          animalAge: scan.animalAge,
+          earlySymptoms: scan.earlySymptoms,
+          remedies,
+          remedySource: scan.remedySource || "static",
+          remedyModel: scan.remedyModel || "",
+          preview: getUploadedFileUrl(scan.side || scan.neck || scan.back || scan.legs || scan.under),
+          ownerName: cow?.ownerName || "",
+        },
+      });
     } catch (err) {
       console.error(err);
       setActionError(err.message || "Could not open report");
@@ -150,11 +192,18 @@ export default function CowReports() {
     }
   };
 
-  if (loading) return <div style={styles.page}>{t("cowDetails.loading", "Loading...")}</div>;
-  if (error) return <div style={styles.page}>{error}</div>;
-  if (!cow) return <div style={styles.page}>{t("cowDetails.fetchFailed", "No cow found")}</div>;
+  const handleOpenImagePreview = (filename, label) => {
+    if (!filename) return;
+    setPreviewImage({
+      src: getUploadedFileUrl(filename),
+      label: label || "Preview",
+    });
+  };
 
-  const displayName = translateCowName(cow.cowName);
+  if (loading) return <div style={styles.page}>{t("cowDetails.loading")}</div>;
+  if (error) return <div style={styles.page}>{error}</div>;
+  if (!cow) return <div style={styles.page}>{t("cowReports.noCowFound")}</div>;
+
   const doctorReports = (() => {
     const arr = Array.isArray(cow.doctorReports) ? [...cow.doctorReports] : [];
     if (cow.healthReport && !arr.includes(cow.healthReport)) arr.unshift(cow.healthReport);
@@ -165,34 +214,41 @@ export default function CowReports() {
   );
   const visibleDoctorReports = showAllDoctorReports ? doctorReports : doctorReports.slice(0, 3);
   const visibleScans = showAllAppReports ? sortedScans : sortedScans.slice(0, 3);
+  const getDisplayFileName = (file) => {
+    if (!file) return "";
+    const clean = String(file).split("?")[0];
+    const fileName = clean.split("/").filter(Boolean).pop() || clean;
+    return decodeURIComponent(fileName);
+  };
 
   return (
+    <>
     <div style={styles.page}>
       <div style={styles.header}>
         <button style={styles.backBtn} onClick={() => navigate(-1)}>←</button>
         <div>
-          <div style={styles.eyebrow}>{t("cowDetails.reports", "Reports")}</div>
+          <div style={styles.eyebrow}>{t("cowDetails.reports")}</div>
           <h2 style={styles.title}>{displayName}</h2>
-          <p style={styles.sub}>{t("cowDetails.reportPageSub", "View doctor and AI-generated reports")}</p>
+          <p style={styles.sub}>{t("cowReports.reportPageSub")}</p>
         </div>
       </div>
 
       <div style={styles.card}>
-        <div style={styles.sectionTitle}>{t("cowDetails.doctorReport", "Reports examined by doctor")}</div>
+        <div style={styles.sectionTitle}>{t("cowReports.doctorReport")}</div>
         {actionError ? <div style={styles.errorText}>{actionError}</div> : null}
         {doctorReports.length === 0 ? (
-          <div style={styles.muted}>{t("cowDetails.noDoctorReport", "No doctor report uploaded")}</div>
+          <div style={styles.muted}>{t("cowReports.noDoctorReport")}</div>
         ) : (
           <>
           {visibleDoctorReports.map((file, idx) => (
             <div key={file} style={styles.docRow}>
               <div style={styles.docInfo}>
                 <div style={styles.docIndex}>#{idx + 1}</div>
-                <div style={styles.pdfName} title={file}>{file}</div>
+                <div style={styles.pdfName} title={file}>{getDisplayFileName(file)}</div>
               </div>
               <div style={styles.rowActions}>
                 <a
-                  href={`${fileBase}/uploads/${encodeURIComponent(file)}`}
+                  href={getUploadedFileUrl(file)}
                   target="_blank"
                   rel="noreferrer"
                   style={styles.docBtn}
@@ -204,7 +260,7 @@ export default function CowReports() {
                   style={styles.deleteBtn}
                   onClick={() => handleDeleteDoctorReport(file)}
                 >
-                  {t("common.delete", "Delete")}
+                  {t("common.delete")}
                 </button>
               </div>
             </div>
@@ -215,7 +271,7 @@ export default function CowReports() {
               style={styles.viewAllBtn}
               onClick={() => setShowAllDoctorReports((v) => !v)}
             >
-              {showAllDoctorReports ? t("common.showLess", "Show less") : t("common.viewAll", "View all")}
+              {showAllDoctorReports ? t("common.showLess") : t("common.viewAll")}
             </button>
           )}
           </>
@@ -223,65 +279,46 @@ export default function CowReports() {
       </div>
 
       <div style={styles.card}>
-        <div style={styles.sectionTitle}>{t("cowDetails.aiReports", "Reports generated by app")}</div>
+        <div style={styles.sectionTitle}>{t("cowReports.aiReports")}</div>
         {actionError ? <div style={styles.errorText}>{actionError}</div> : null}
         {sortedScans.length === 0 && (
-          <div style={styles.muted}>{t("cowDetails.noScans", "No scans yet")}</div>
+          <div style={styles.muted}>{t("cowReports.noScans")}</div>
         )}
         {visibleScans.map((scan) => {
           const created = new Date(scan.createdAt);
           const prettyDate = created.toLocaleString();
-          const fileName = scan.reportFile
-            ? scan.reportFile
-            : `scan-report-${created.toISOString().replace(/[:.]/g, "-")}.pdf`;
           return (
             <div key={scan._id} style={styles.scanRow}>
-              <div style={styles.scanMeta}>
-                <div style={styles.badge}>{prettyDate}</div>
-                <div style={styles.severity}>{scan.severity || t("cowDetails.unknownSeverity", "Unknown")}</div>
-                <div style={styles.percent}>
-                  {t("cowDetails.lsdPercent", "LSD Risk")} {Number(scan.lsd_percent || 0).toFixed(1)}%
-                </div>
-                {scan.avg_score !== undefined && (
-                  <div style={styles.avg}>{t("cowDetails.avgScore", "Avg score")}: {Number(scan.avg_score).toFixed(2)}</div>
-                )}
-              </div>
-
               <div key={scan._id} style={styles.scanCard}>
-  {/* 📅 HEADER */}
   <div style={styles.scanHeader}>
     <div style={styles.badge}>{prettyDate}</div>
-    <div style={styles.severity}>{scan.severity || "Unknown"}</div>
+    <div style={styles.severity}>{scan.severity || t("scanResult.unknown")}</div>
     <div style={styles.percent}>
-      LSD {Number(scan.lsd_percent || 0).toFixed(1)}%
+      {t("scanResult.riskLabel")} {Number(scan.lsd_percent || 0).toFixed(1)}%
     </div>
   </div>
 
-  {/* 📊 EXTRA INFO */}
   {scan.avg_score !== undefined && (
     <div style={styles.avg}>
-      Avg Score: {Number(scan.avg_score).toFixed(2)}
+      {t("cowReports.avgScore")}: {Number(scan.avg_score).toFixed(2)}
     </div>
   )}
 
-  {/* 🖼️ IMAGES ALWAYS VISIBLE */}
   <div style={styles.imageGrid}>
     {["side", "neck", "back", "legs", "under"].map((part) => {
       const filename = scan[part];
       if (!filename) return null;
 
       return (
-        <div key={part} style={styles.imageBox}>
+        <div
+          key={part}
+          style={styles.imageBox}
+          onClick={() => handleOpenImagePreview(filename, part)}
+        >
           <img
-            src={`${fileBase}/uploads/${encodeURIComponent(filename)}`}
+            src={getUploadedFileUrl(filename)}
             alt={part}
             style={styles.image}
-            onClick={() =>
-              window.open(
-                `${fileBase}/uploads/${encodeURIComponent(filename)}`,
-                "_blank"
-              )
-            }
           />
           <div style={styles.imageLabel}>{part}</div>
         </div>
@@ -289,21 +326,20 @@ export default function CowReports() {
     })}
   </div>
 
-  {/* 📄 ACTIONS */}
   <div style={styles.actionsRow}>
     <button
       style={styles.pdfBtn}
       onClick={() => handleOpenAppReport(scan)}
       disabled={openingScanId === scan._id}
     >
-      {openingScanId === scan._id ? "Loading..." : "View Report"}
+      {openingScanId === scan._id ? t("common.loading") : t("cowDetails.viewReport")}
     </button>
 
     <button
       style={styles.deleteBtn}
       onClick={() => handleDeleteAppReport(scan._id)}
     >
-      Delete
+      {t("common.delete")}
     </button>
   </div>
 </div>
@@ -316,11 +352,31 @@ export default function CowReports() {
             style={styles.viewAllBtn}
             onClick={() => setShowAllAppReports((v) => !v)}
           >
-            {showAllAppReports ? t("common.showLess", "Show less") : t("common.viewAll", "View all")}
+            {showAllAppReports ? t("common.showLess") : t("common.viewAll")}
           </button>
         )}
       </div>
     </div>
+      {previewImage ? (
+        <div style={styles.previewOverlay} onClick={() => setPreviewImage(null)}>
+          <div style={styles.previewCard} onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              style={styles.previewClose}
+              onClick={() => setPreviewImage(null)}
+            >
+              ×
+            </button>
+            <div style={styles.previewLabel}>{previewImage.label}</div>
+            <img
+              src={previewImage.src}
+              alt={previewImage.label}
+              style={styles.previewImg}
+            />
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -336,8 +392,7 @@ const styles = {
   link: { display: "inline-block", padding: "10px 14px", borderRadius: "12px", background: "linear-gradient(135deg, #219653 0%, #34b566 100%)", color: "white", textDecoration: "none", fontWeight: "700" },
   muted: { color: "var(--text-secondary)", fontStyle: "italic" },
   errorText: { color: "#b91c1c", fontWeight: "600", marginBottom: "10px" },
-  scanRow: { border: "1px solid #d9f6e3", borderRadius: "16px", padding: "12px", marginBottom: "10px", background: "#f0fdf4" },
-  scanMeta: { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "10px" },
+  scanRow: { marginBottom: "10px" },
   badge: { padding: "6px 10px", borderRadius: "10px", background: "var(--card)", border: "1px solid var(--app-border)", fontSize: "12px" },
   severity: { padding: "6px 10px", borderRadius: "10px", background: "#fef3c7", color: "#92400e", fontWeight: "700", fontSize: "12px" },
   percent: { padding: "6px 10px", borderRadius: "10px", background: "#e0f2fe", color: "#075985", fontWeight: "700", fontSize: "12px" },
@@ -386,9 +441,9 @@ const styles = {
   scanCard: {
   borderRadius: "18px",
   padding: "14px",
-  marginBottom: "14px",
-  background: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)",
-  border: "1px solid #a7f3d0",
+  marginBottom: "0",
+  background: "#f0fdf4",
+  border: "1px solid #d9f6e3",
   boxShadow: "0 10px 24px rgba(16,185,129,0.08)",
 },
 
@@ -412,7 +467,7 @@ imageBox: {
   background: "white",
   border: "1px solid #d1fae5",
   cursor: "pointer",
-  transition: "transform 0.2s",
+  transition: "transform 0.2s, box-shadow 0.2s",
 },
 
 image: {
@@ -434,6 +489,58 @@ actionsRow: {
   justifyContent: "space-between",
   marginTop: "12px",
 },
+  previewOverlay: {
+    position: "fixed",
+    inset: 0,
+    background: "rgba(15, 23, 42, 0.82)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "20px",
+    zIndex: 1500,
+    backdropFilter: "blur(4px)",
+  },
+  previewCard: {
+    position: "relative",
+    width: "min(100%, 1100px)",
+    maxHeight: "90vh",
+    background: "#08130d",
+    borderRadius: "24px",
+    padding: "18px",
+    border: "1px solid rgba(255,255,255,0.12)",
+    boxShadow: "0 24px 60px rgba(0,0,0,0.35)",
+    display: "flex",
+    flexDirection: "column",
+    gap: "12px",
+  },
+  previewClose: {
+    position: "absolute",
+    top: "12px",
+    right: "12px",
+    width: "40px",
+    height: "40px",
+    borderRadius: "999px",
+    border: "1px solid rgba(255,255,255,0.18)",
+    background: "rgba(255,255,255,0.08)",
+    color: "white",
+    fontSize: "28px",
+    lineHeight: 1,
+    cursor: "pointer",
+  },
+  previewLabel: {
+    color: "rgba(255,255,255,0.9)",
+    fontSize: "14px",
+    fontWeight: "700",
+    textTransform: "capitalize",
+    paddingRight: "44px",
+  },
+  previewImg: {
+    width: "100%",
+    maxHeight: "calc(90vh - 90px)",
+    objectFit: "contain",
+    borderRadius: "18px",
+    background: "#000000",
+  },
   thumbRow: { display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "10px" },
   thumbActions: { display: "flex", justifyContent: "flex-end", marginTop: "10px" },
   thumb: { width: "110px", background: "var(--card)", borderRadius: "12px", overflow: "hidden", border: "1px solid var(--app-border)" },

@@ -18,10 +18,13 @@ const imageSlots = [
   { key: "under", labelKey: "uploadScan.under" },
 ];
 
-// Optional AI remedy generator endpoint (proxyed via backend for security)
-const AI_REMEDY_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_AI_REMEDY_URL) ||
-  null;
+const imageSlotLabels = {
+  side: "Side image",
+  neck: "Neck image",
+  back: "Back image",
+  legs: "Legs image",
+  under: "Under image",
+};
 
 // Static, field-tested first-aid remedies (no drugs) keyed by severity
 const buildRemedies = (severity, symptoms = {}) => {
@@ -59,23 +62,33 @@ const buildRemedies = (severity, symptoms = {}) => {
   return anySkinFlag ? [commonTopical] : [];
 };
 
-// Try AI remedy generation via a backend proxy (never expose secrets on client).
-// Falls back to static remedies on any failure.
-const fetchAiRemedies = async (severity, symptoms) => {
-  if (!AI_REMEDY_URL) return null;
-  try {
-    const res = await fetch(AI_REMEDY_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ severity, symptoms }),
-    });
-    if (!res.ok) throw new Error("AI remedy request failed");
-    const data = await res.json();
-    if (Array.isArray(data?.remedies) && data.remedies.length) return data.remedies;
-  } catch (err) {
-    console.warn("AI remedies unavailable, using static fallback.", err);
+const formatMlError = (errorData, uploadedFiles) => {
+  const detail = errorData?.detail;
+  const fallbackMessage =
+    (typeof detail === "string" && detail) ||
+    errorData?.message ||
+    "ML prediction failed";
+
+  if (!detail || typeof detail !== "object" || !Array.isArray(detail.invalid_images)) {
+    return fallbackMessage;
   }
-  return null;
+
+  const invalidDetails = detail.invalid_images
+    .map((item) => {
+      const file = uploadedFiles[item.index];
+      const slot = imageSlots[item.index]?.key;
+      const label = imageSlotLabels[slot] || `Image ${item.index + 1}`;
+      const fileName = file?.name ? ` (${file.name})` : "";
+      const reasons = Array.isArray(item.failure_reasons) && item.failure_reasons.length
+        ? item.failure_reasons.join(", ")
+        : "validation failed";
+      return `${label}${fileName}: ${reasons}`;
+    })
+    .join(" | ");
+
+  return invalidDetails
+    ? `${detail.message} ${invalidDetails}`
+    : detail.message || fallbackMessage;
 };
 
 export default function UploadScan() {
@@ -121,6 +134,57 @@ export default function UploadScan() {
     }
   }, [showGuide]);
 
+  const calculateAgeFromDOB = (dobString) => {
+    if (!dobString) return null;
+    const dob = new Date(dobString);
+    if (Number.isNaN(dob.getTime())) return null;
+
+    const today = new Date();
+    let years = today.getFullYear() - dob.getFullYear();
+    let months = today.getMonth() - dob.getMonth();
+    if (today.getDate() < dob.getDate()) {
+      months -= 1;
+    }
+    if (months < 0) {
+      years -= 1;
+      months += 12;
+    }
+
+    const category = years < 5 ? "young_cow" : years < 12 ? "adult_cow" : "aged_cow";
+    const label =
+      category === "young_cow"
+        ? t("uploadScan.age.youngCow", "Young Cow (0-5 years)")
+        : category === "adult_cow"
+        ? t("uploadScan.age.adultCow", "Adult Cow (5-12 years)")
+        : t("uploadScan.age.agedCow", "Aged Cow (12-20 years)");
+
+    return { years, months, category, label };
+  };
+
+  useEffect(() => {
+    if (!cowId) return;
+    let active = true;
+
+    (async () => {
+      try {
+        const response = await fetch(`${APP_API_BASE}/api/cow/${cowId}`);
+        if (!response.ok) return;
+        const cowData = await response.json();
+        const ageInfo = calculateAgeFromDOB(cowData.dateOfBirth);
+        if (ageInfo && active) {
+          setAnimalAge(ageInfo.category);
+          setCalculatedAgeInfo(ageInfo);
+        }
+      } catch (err) {
+        console.warn("Unable to fetch cow DOB for age calculation", err);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [cowId, t]);
+
   const [images, setImages] = useState({
     side: null,
     neck: null,
@@ -151,6 +215,7 @@ export default function UploadScan() {
     return storedUser.location || storedUser.village || "";
   });
   const [animalAge, setAnimalAge] = useState("");
+  const [calculatedAgeInfo, setCalculatedAgeInfo] = useState(null);
 
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState(null);
@@ -221,9 +286,7 @@ export default function UploadScan() {
 
       if (!mlRes.ok) {
         const errorData = await mlRes.json().catch(() => ({}));
-        throw new Error(
-          errorData.detail || errorData.message || "ML prediction failed"
-        );
+        throw new Error(formatMlError(errorData, uploadedFiles));
       }
 
       const mlData = await mlRes.json();
@@ -231,11 +294,7 @@ export default function UploadScan() {
       // { lsd_percent, avg_score, per_image, per_image_severity,
       //   severity, visibility_scores, validation_scores, ... }
 
-      // Prefer AI remedies if backend proxy is configured; otherwise static.
-      const aiRemedies = await fetchAiRemedies(mlData.severity, earlySymptoms);
-      const remedies = aiRemedies && aiRemedies.length
-        ? aiRemedies
-        : buildRemedies(mlData.severity, earlySymptoms);
+      const remedies = buildRemedies(mlData.severity, earlySymptoms);
 
       // ── Step 2: Try saving to backend (non-blocking) ──────────────────────
       let savedData = {};
@@ -275,6 +334,8 @@ export default function UploadScan() {
             })
         );
         saveForm.append("remedies", JSON.stringify(remedies));
+        saveForm.append("remedySource", "static");
+        saveForm.append("remedyModel", "");
 
         imageSlots.forEach(({ key }) => {
           if (images[key]) saveForm.append(key, images[key]);
@@ -326,6 +387,8 @@ export default function UploadScan() {
           vaccinated: earlySymptoms.vaccinated,
         },
         remedies,
+        remedySource: "static",
+        remedyModel: "",
         preview: previewUrl,
         ownerName: storedUser.name || "",
       };
@@ -529,6 +592,11 @@ export default function UploadScan() {
               </option>
             </select>
           </div>
+          {calculatedAgeInfo && (
+            <div style={styles.ageHint}>
+              {`Age auto-calculated from birthdate: ${calculatedAgeInfo.years}y ${calculatedAgeInfo.months}m (${calculatedAgeInfo.label})`}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1077,5 +1145,12 @@ const styles = {
     background: "transparent",
     color: "var(--text)",
     fontSize: "14px",
+  },
+
+  ageHint: {
+    fontSize: "12px",
+    color: "var(--text-secondary)",
+    marginTop: "6px",
+    lineHeight: 1.4,
   },
 };

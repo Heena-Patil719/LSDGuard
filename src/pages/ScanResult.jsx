@@ -1,69 +1,37 @@
 import { useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useLanguage } from "../context/useLanguage";
  
 const severityPalette = {
-  None: { accent: "#22c55e", label: "Low" },
-  Mild: { accent: "#eab308", label: "Medium" },
-  Moderate: { accent: "#f97316", label: "Moderate" },
-  Severe: { accent: "#ef4444", label: "High" },
+  None: { accent: "#22c55e", labelKey: "scanResult.none" },
+  Mild: { accent: "#eab308", labelKey: "scanResult.mild" },
+  Moderate: { accent: "#f97316", labelKey: "scanResult.severityModerate" },
+  Severe: { accent: "#ef4444", labelKey: "scanResult.severe" },
 };
  
-const buildDetectedSigns = (severity) => {
+const buildDetectedSigns = (severity, t) => {
   if (severity === "Severe") {
     return [
-      "Multiple skin lesions likely visible",
-      "Urgent isolation recommended",
+      t("scanResult.signSevere1"),
+      t("scanResult.signSevere2"),
     ];
   }
   if (severity === "Moderate") {
     return [
-      "Elevated body temperature reported",
-      "Significant milk production drop",
+      t("scanResult.signModerate1"),
+      t("scanResult.signModerate2"),
     ];
   }
   if (severity === "Mild") {
     return [
-      "Early skin changes may be present",
-      "Continue monitoring for fever or nodules",
+      t("scanResult.signMild1"),
+      t("scanResult.signMild2"),
     ];
   }
   return [
-    "No obvious lumpy skin disease pattern detected",
-    "Keep observing the cow over the next few days",
+    t("scanResult.signLow1"),
+    t("scanResult.signLow2"),
   ];
-};
- 
-// Static, field-tested first-aid remedies (safe, non-drug)
-const buildRemedies = (severity, symptoms = {}) => {
-  const level = (severity || "None").toString().toLowerCase();
-  const flags = symptoms || {};
-  const commonTopical = {
-    title: "Neem + Turmeric Paste",
-    steps:
-      "Grind neem leaves, mix with turmeric and a little coconut/sesame oil. Clean lesions gently, dab thin layer daily.",
-    purpose: "Topical antimicrobial and anti-inflammatory support.",
-    evidence: "Ethnoveterinary use of neem/turmeric for cattle skin lesions.",
-  };
-  const garlicOil = {
-    title: "Garlic-Neem Oil Dab",
-    steps:
-      "Warm coconut/sesame oil with crushed garlic and a few neem leaves; cool, strain, dab on lesions to reduce flies/infection.",
-    purpose: "Protects wounds and discourages secondary infection.",
-    evidence: "Traditional livestock wound dressing.",
-  };
-  const kadha = {
-    title: "Herbal Support Drink",
-    steps:
-      "Crush tulsi + neem leaves with garlic and black pepper; mix with a little jaggery and clean water. Offer small cup with feed once daily.",
-    purpose: "Immune support while awaiting veterinary care.",
-    evidence: "Oral herbal mixtures noted in LSD field guidance.",
-  };
-  if (level === "severe") return [commonTopical, garlicOil, kadha];
-  if (level === "moderate") return [commonTopical, kadha];
-  if (level === "mild") return [commonTopical];
-  const anySkin =
-    flags.discharge || flags.fever || flags.eatingLess || flags.milkReduced;
-  return anySkin ? [commonTopical] : [];
 };
  
 // Minimal vetted directory for quick reference (can be swapped for backend/API later)
@@ -186,36 +154,8 @@ const getNearbyVets = (locationText = "", coords = null) => {
   return vets.sort((a, b) => b.rating - a.rating).slice(0, 3);
 };
  
-const hexToRgb = (hex) => {
-  const clean = hex.replace("#", "");
-  const value = clean.length === 3
-    ? clean.split("").map((char) => char + char).join("")
-    : clean;
- 
-  return [
-    parseInt(value.slice(0, 2), 16),
-    parseInt(value.slice(2, 4), 16),
-    parseInt(value.slice(4, 6), 16),
-  ];
-};
- 
-const loadImageAsDataUrl = (url) =>
-  new Promise((resolve, reject) => {
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext("2d");
-      context.drawImage(image, 0, 0);
-      resolve(canvas.toDataURL("image/jpeg", 0.92));
-    };
-    image.onerror = reject;
-    image.src = url;
-  });
- 
 export default function ScanResult() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { cowId } = useParams();
@@ -227,7 +167,7 @@ export default function ScanResult() {
   const severity = state.severity;
   const previewImage = state.preview;
   const reportDate = state.reportDate || new Date().toLocaleDateString();
-  const village = state.village || "Unknown";
+  const village = state.village || t("common.unknown");
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const farmerLocation =
     (state.village ||
@@ -250,7 +190,126 @@ export default function ScanResult() {
   const handleDownloadPDF = async () => {
     const element = reportRef.current;
     if (!element) return;
+
+    const [jsPDFModule, html2canvasModule] = await Promise.all([
+      import("jspdf"),
+      import("html2canvas"),
+    ]);
+
+    const { jsPDF } = jsPDFModule;
+    const html2canvas = html2canvasModule.default;
+
+    const pdf = new jsPDF({
+      orientation: "portrait",
+      unit: "pt",
+      format: "a4",
+    });
+
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 36;
+    const contentWidth = pageWidth - margin * 2;
+    const maxContentHeight = pageHeight - margin * 2;
+    const blocks = Array.from(element.querySelectorAll("[data-pdf-block]"));
+    const exportTargets = blocks.length > 0 ? blocks : [element];
+    let y = margin;
+    let hasPage = false;
+
+    const paintPageShell = () => {
+      if (hasPage) {
+        pdf.addPage();
+      }
+      hasPage = true;
+      pdf.setFillColor(247, 252, 248);
+      pdf.roundedRect(
+        margin - 10,
+        margin - 10,
+        contentWidth + 20,
+        maxContentHeight + 20,
+        18,
+        18,
+        "F",
+      );
+      y = margin;
+    };
+
+    paintPageShell();
+
+    for (const block of exportTargets) {
+      const canvas = await html2canvas(block, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+      });
+
+      const imageData = canvas.toDataURL("image/png");
+      const renderedHeight = (canvas.height * contentWidth) / canvas.width;
+
+      if (renderedHeight <= maxContentHeight) {
+        if (y + renderedHeight > pageHeight - margin) {
+          paintPageShell();
+        }
+        pdf.addImage(imageData, "PNG", margin, y, contentWidth, renderedHeight);
+        y += renderedHeight + 12;
+        continue;
+      }
+
+      const sliceHeightPx = Math.floor((maxContentHeight * canvas.width) / contentWidth);
+      let sourceY = 0;
+
+      while (sourceY < canvas.height) {
+        const currentSliceHeight = Math.min(
+          sliceHeightPx,
+          canvas.height - sourceY,
+        );
+        const sliceCanvas = document.createElement("canvas");
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = currentSliceHeight;
+        const sliceContext = sliceCanvas.getContext("2d");
+
+        if (!sliceContext) break;
+
+        sliceContext.drawImage(
+          canvas,
+          0,
+          sourceY,
+          canvas.width,
+          currentSliceHeight,
+          0,
+          0,
+          canvas.width,
+          currentSliceHeight,
+        );
+
+        if (y !== margin) {
+          paintPageShell();
+        }
+
+        const sliceData = sliceCanvas.toDataURL("image/png");
+        const sliceRenderedHeight = (currentSliceHeight * contentWidth) / canvas.width;
+        pdf.addImage(
+          sliceData,
+          "PNG",
+          margin,
+          y,
+          contentWidth,
+          sliceRenderedHeight,
+        );
+
+        sourceY += currentSliceHeight;
+        if (sourceY < canvas.height) {
+          paintPageShell();
+        } else {
+          y += sliceRenderedHeight + 12;
+        }
+      }
+    }
+
+    pdf.save(`animal-report-${cowId || "scan"}.pdf`);
+    return;
  
+    {
     const [jsPDFModule] = await Promise.all([
       import("jspdf"),
     ]);
@@ -497,6 +556,7 @@ export default function ScanResult() {
     });
  
     pdf.save(`animal-report-${cowId || "scan"}.pdf`);
+    }
   };
  
   // If no ML data at all, show fallback
@@ -504,15 +564,15 @@ export default function ScanResult() {
     return (
       <div style={styles.page}>
         <div style={styles.card}>
-          <h2 style={styles.title}>Scan Result</h2>
+          <h2 style={styles.title}>{t("scanResult.title")}</h2>
           <p style={styles.emptyText}>
-            No scan result found. Please upload and scan again.
+            {t("scanResult.noResult")}
           </p>
           <button
             style={styles.primaryButton}
             onClick={() => navigate(`/scan/${cowId}`)}
           >
-            Back to Scan
+            {t("scanResult.backToScan")}
           </button>
         </div>
       </div>
@@ -521,29 +581,29 @@ export default function ScanResult() {
  
   const palette = severityPalette[severity] || severityPalette.None;
   const riskPercent = Math.round(Number(lsd_percent) || 0);
-  const detectedSigns = buildDetectedSigns(severity);
+  const detectedSigns = buildDetectedSigns(severity, t);
  
   return (
     <div style={styles.page}>
       {/* ── Everything inside this ref gets captured as PDF ── */}
-      <div ref={reportRef}>
-        <div style={styles.card}>
-          <div style={styles.reportTitle}>Animal Report</div>
+      <div ref={reportRef} style={styles.reportWrap}>
+        <div style={{ ...styles.card, ...styles.exportBlock }} data-pdf-block>
+          <div style={styles.reportTitle}>{t("scanResult.animalReport")}</div>
  
           <div style={styles.metaGrid}>
             <div style={styles.metaBox}>
-              <span style={styles.metaLabel}>Date</span>
+              <span style={styles.metaLabel}>{t("scanResult.date")}</span>
               <strong style={styles.metaValue}>{reportDate}</strong>
             </div>
             <div style={styles.metaBox}>
-              <span style={styles.metaLabel}>Village</span>
+              <span style={styles.metaLabel}>{t("common.village")}</span>
               <strong style={styles.metaValue}>{village}</strong>
             </div>
           </div>
  
           {/* Cow image — only shown if blob URL exists, hides on error */}
           {previewImage && (
-            <div style={styles.imagePanel}>
+            <div style={{ ...styles.imagePanel, ...styles.exportBlock }} data-pdf-block>
               <img
                 src={previewImage}
                 alt="Scanned cow"
@@ -555,7 +615,7 @@ export default function ScanResult() {
             </div>
           )}
  
-          <div style={styles.riskPanel}>
+          <div style={{ ...styles.riskPanel, ...styles.exportBlock }} data-pdf-block>
             <div
               style={{
                 ...styles.riskOrb,
@@ -563,28 +623,32 @@ export default function ScanResult() {
               }}
             />
             <div style={{ color: palette.accent, fontWeight: 800, fontSize: 18 }}>
-              LSD Risk: {riskPercent}%
+              {t("scanResult.riskLabel")}: {riskPercent}%
             </div>
             <div style={{ color: palette.accent, fontSize: 13 }}>
-              ({palette.label})
+              ({t(palette.labelKey)})
             </div>
           </div>
  
-          <div style={styles.infoTable}>
+          <div style={{ ...styles.infoTable, ...styles.exportBlock }} data-pdf-block>
             <div style={styles.infoRow}>
-              <span style={styles.infoKey}>Stage</span>
+              <span style={styles.infoKey}>{t("scanResult.stage")}</span>
               <span style={styles.infoValue}>
-                {riskPercent >= 60 ? "Advanced" : riskPercent >= 30 ? "Early" : "Low"}
+                {riskPercent >= 60
+                  ? t("scanResult.stageAdvanced")
+                  : riskPercent >= 30
+                    ? t("scanResult.stageEarly")
+                    : t("scanResult.stageLow")}
               </span>
             </div>
             <div style={styles.infoRow}>
-              <span style={styles.infoKey}>Severity</span>
+              <span style={styles.infoKey}>{t("scanResult.severity")}</span>
               <span style={styles.infoValue}>{severity}</span>
             </div>
           </div>
  
-          <div style={styles.signSection}>
-            <div style={styles.signTitle}>Detected Signs</div>
+          <div style={{ ...styles.signSection, ...styles.exportBlock }} data-pdf-block>
+            <div style={styles.signTitle}>{t("scanResult.detectedSigns")}</div>
             {detectedSigns.map((sign) => (
               <div key={sign} style={styles.signItem}>
                 <span style={styles.check}>✓</span>
@@ -595,21 +659,27 @@ export default function ScanResult() {
  
           {remedies && remedies.length > 0 && (
             <div style={styles.remedyCard}>
-              <div style={styles.remedyTitle}>Suggested Remedies (Home Care)</div>
-              <div style={styles.remedyNote}>
-                Temporary first-aid. Consult a veterinarian for treatment.
+              <div style={styles.exportBlock} data-pdf-block>
+                <div style={styles.remedyTitle}>{t("scanResult.remediesTitle")}</div>
+                <div style={styles.remedyNote}>
+                  {t("scanResult.remediesNote")}
+                </div>
               </div>
               {remedies.map((item, idx) => (
-                <div key={item.title + idx} style={styles.remedyRow}>
+                <div
+                  key={item.title + idx}
+                  style={{ ...styles.remedyRow, ...styles.exportBlock }}
+                  data-pdf-block
+                >
                   <div style={styles.remedyHead}>
-                    <div style={styles.remedyBadge}>Step {idx + 1}</div>
+                    <div style={styles.remedyBadge}>{t("scanResult.step")} {idx + 1}</div>
                     <div style={styles.remedyName}>{item.title}</div>
                   </div>
                   <div style={styles.remedyPurpose}>{item.purpose}</div>
                   <div style={styles.remedySteps}>{item.steps}</div>
                   {item.evidence && (
                     <div style={styles.remedyEvidence}>
-                      Source: {item.evidence}
+                      {t("scanResult.source")}: {item.evidence}
                     </div>
                   )}
                 </div>
@@ -618,30 +688,36 @@ export default function ScanResult() {
           )}
         </div>
  
-        <div style={styles.actionsCard}>
-          <div style={styles.actionsTitle}>Immediate Actions</div>
-          <div style={styles.actionPoint}>Call veterinarian within 12 hours</div>
+        <div style={{ ...styles.actionsCard, ...styles.exportBlock }} data-pdf-block>
+          <div style={styles.actionsTitle}>{t("scanResult.immediateActions")}</div>
+          <div style={styles.actionPoint}>{t("scanResult.action1")}</div>
           <div style={styles.actionPoint}>
-            Isolate the animal immediately from healthy cattle
+            {t("scanResult.action2")}
           </div>
           <div style={styles.actionPoint}>
-            Apply insect repellent spray to prevent fly transmission
+            {t("scanResult.action3")}
           </div>
           <div style={styles.actionPoint}>
-            Provide clean, fresh water and soft, palatable feed
+            {t("scanResult.action4")}
           </div>
           <div style={styles.actionsNote}>
-            Immediate care can prevent spread and save this animal.
+            {t("scanResult.actionsNote")}
           </div>
         </div>
  
         <div style={styles.vetCard}>
-          <div style={styles.vetTitle}>Nearby Veterinary Experts</div>
-          <div style={styles.vetNote}>
-            Curated large-animal vets based on your location. Call to confirm availability.
+          <div style={styles.exportBlock} data-pdf-block>
+            <div style={styles.vetTitle}>{t("scanResult.nearbyVets")}</div>
+            <div style={styles.vetNote}>
+              {t("scanResult.nearbyVetsNote")}
+            </div>
           </div>
           {nearbyVets.map((vet) => (
-            <div key={vet.phone} style={styles.vetRow}>
+            <div
+              key={vet.phone}
+              style={{ ...styles.vetRow, ...styles.exportBlock }}
+              data-pdf-block
+            >
               <div style={styles.vetName}>{vet.name}</div>
               <div style={styles.vetClinic}>{vet.clinic}</div>
               <div style={styles.vetArea}>
@@ -650,7 +726,7 @@ export default function ScanResult() {
               <div style={styles.vetPhone}>{vet.phone}</div>
               {vet.distanceKm != null && (
                 <div style={styles.vetDistance}>
-                  ~{Math.round(vet.distanceKm)} km away
+                  ~{t("scanResult.awayKm", { count: Math.round(vet.distanceKm) })}
                 </div>
               )}
             </div>
@@ -661,13 +737,13 @@ export default function ScanResult() {
  
       <div style={styles.footerRow}>
         <button style={styles.secondaryButton} onClick={handleDownloadPDF}>
-          Download PDF
+          {t("scanResult.downloadPdf")}
         </button>
         <button
           style={styles.primaryButton}
           onClick={() => navigate(`/cow/${cowId}`)}
         >
-          View Cow
+          {t("scanResult.viewCow")}
         </button>
       </div>
     </div>
@@ -681,8 +757,16 @@ const styles = {
     padding: "16px",
     color: "#0f172a",
     fontFamily: "sans-serif",
-    maxWidth: "420px",
+    width: "100%",
+    maxWidth: "960px",
     margin: "0 auto",
+  },
+  reportWrap: {
+    width: "100%",
+  },
+  exportBlock: {
+    breakInside: "avoid",
+    pageBreakInside: "avoid",
   },
   card: {
     background: "#ffffff",

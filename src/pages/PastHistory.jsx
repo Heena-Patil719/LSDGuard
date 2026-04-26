@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { useTranslatedTexts } from "../hooks/useTranslatedText";
 import { getCowScans } from "../services/api";
+import { getUploadedFileUrl } from "../utils/image";
 
 export default function PastHistory() {
-  const { t, translateCowName } = useLanguage();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
 
@@ -19,10 +21,10 @@ export default function PastHistory() {
   const [search, setSearch] = useState("");
   const PAGE_SIZE = 8;
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  const fileBase =
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-    "http://localhost:5000";
+  const translatedNames = useTranslatedTexts(scans.map((scan) => scan.cow?.cowName || ""));
+  const translatedNameMap = new Map(
+    scans.map((scan, index) => [scan.cow?.cowName || "", translatedNames[index] || scan.cow?.cowName || ""]),
+  );
 
   const buildRemedies = (severity, symptoms = {}) => {
     const level = (severity || "None").toString().toLowerCase();
@@ -82,7 +84,7 @@ export default function PastHistory() {
         setScans(allScans);
       } catch (err) {
         console.error(err);
-        setError(t("cowDetails.fetchFailed", "Failed to load history"));
+        setError(t("pastHistory.loadFailed"));
       } finally {
         setLoading(false);
       }
@@ -103,11 +105,11 @@ export default function PastHistory() {
       const sOk =
         severity === "all" ||
         (scan.severity || "").toLowerCase() === severity.toLowerCase();
-      const text = `${translateCowName(scan.cow?.cowName || "")} ${scan.cow?._id || ""}`.toLowerCase();
+      const text = `${translatedNameMap.get(scan.cow?.cowName || "") || scan.cow?.cowName || ""} ${scan.cow?._id || ""}`.toLowerCase();
       const qOk = text.includes(search.toLowerCase());
       return mOk && yOk && sOk && qOk;
     });
-  }, [scans, month, year, severity, search, translateCowName]);
+  }, [month, scans, search, severity, translatedNameMap, year]);
 
   const visibleScans = filtered.slice(0, visibleCount);
 
@@ -136,7 +138,10 @@ export default function PastHistory() {
       eatingLess: scan.symptom_eatingLess || scan.earlySymptoms?.eatingLess,
       discharge: scan.symptom_discharge || scan.earlySymptoms?.discharge,
     };
-    const remedies = buildRemedies(severityLabel, symptoms);
+    const remedies =
+      Array.isArray(scan.remedies) && scan.remedies.length > 0
+        ? scan.remedies
+        : buildRemedies(severityLabel, symptoms);
 
     navigate(`/scan-result/${scan.cow?._id || ""}`, {
       state: {
@@ -156,9 +161,9 @@ export default function PastHistory() {
         animalAge: scan.animalAge,
         earlySymptoms: scan.earlySymptoms,
         remedies,
-        preview: previewFile
-          ? `${fileBase}/uploads/${encodeURIComponent(previewFile)}`
-          : null,
+        remedySource: scan.remedySource || "static",
+        remedyModel: scan.remedyModel || "",
+        preview: getUploadedFileUrl(previewFile),
         ownerName: scan.cow?.ownerName || storedUser?.name || "",
       },
     });
@@ -180,9 +185,9 @@ export default function PastHistory() {
       <div style={styles.header}>
         <button style={styles.backBtn} onClick={() => navigate(-1)}>←</button>
         <div>
-          <div style={styles.eyebrow}>{t("home.viewPastHistory", "Past History")}</div>
-          <h2 style={styles.title}>{t("home.pastHistoryTitle", "All Scan History")}</h2>
-          <p style={styles.sub}>{t("home.pastHistorySub", "Filter and open previous scan reports")}</p>
+          <div style={styles.eyebrow}>{t("home.viewPastHistory")}</div>
+          <h2 style={styles.title}>{t("home.pastHistoryTitle")}</h2>
+          <p style={styles.sub}>{t("home.pastHistorySub")}</p>
         </div>
       </div>
 
@@ -201,15 +206,15 @@ export default function PastHistory() {
             ))}
           </select>
           <select value={severity} onChange={(e)=>setSeverity(e.target.value)} style={styles.select}>
-            <option value="all">{t("scanResult.all", "All severity")}</option>
-            <option value="mild">{t("scanResult.mild","Mild")}</option>
-            <option value="moderate">{t("scanResult.moderate","Moderate")}</option>
-            <option value="severe">{t("scanResult.severe","Severe")}</option>
+            <option value="all">{t("common.all")}</option>
+            <option value="mild">{t("scanResult.mild")}</option>
+            <option value="moderate">{t("scanResult.severityModerate")}</option>
+            <option value="severe">{t("scanResult.severe")}</option>
           </select>
           <input
             value={search}
             onChange={(e)=>setSearch(e.target.value)}
-            placeholder={t("home.searchCow","Search cow")}
+            placeholder={t("pastHistory.searchCow")}
             style={styles.search}
           />
         </div>
@@ -218,50 +223,48 @@ export default function PastHistory() {
       {filtered.length === 0 && (
         <div style={styles.empty}>
           <div style={styles.emptyTitle}>
-            {t("home.noPastScans", "No past scans yet. Upload your first scan to see history here.")}
+            {t("pastHistory.noPastScans")}
           </div>
           <button style={styles.primaryBtn} onClick={handleUploadFirst}>
-            {t("home.uploadFirstScan", "Upload Scan")}
+            {t("pastHistory.uploadFirstScan")}
           </button>
         </div>
       )}
 
       {visibleScans.map((scan) => {
         const created = new Date(scan.createdAt);
-        const pdf = scan.reportFile
-          ? `${fileBase}/uploads/${encodeURIComponent(scan.reportFile)}`
-          : null;
+        const pdf = getUploadedFileUrl(scan.reportFile);
         const tone = severityTone(scan.severity);
         return (
           <div key={scan._id} style={styles.scanRow}>
             <div style={styles.rowTop}>
               <div style={styles.badge}>{created.toLocaleString()}</div>
-              <div style={styles.cowName}>{translateCowName(scan.cow?.cowName || "Unknown")}</div>
+              <div style={styles.cowName}>{translatedNameMap.get(scan.cow?.cowName || "") || scan.cow?.cowName || t("common.unknown")}</div>
               <div style={styles.metaLine}>
-                {t("cowDetails.owner", "Owner")}: {scan.cow?.ownerName || t("common.na", "N/A")} - {scan.villageName || scan.village || t("common.na", "N/A")}
+                {t("common.owner")}: {scan.cow?.ownerName || t("home.na")} - {scan.villageName || scan.village || t("home.na")}
               </div>
             </div>
 
             <div style={styles.rowMeta}>
               <div style={styles.severity(tone)}>
-                {scan.severity || t("scanResult.unknown","Unknown")}
+                {scan.severity || t("scanResult.unknown")}
               </div>
               <div style={styles.percent}>{Number(scan.lsd_percent || 0).toFixed(1)}%</div>
             </div>
             <div style={styles.rowBottom}>
               {pdf ? (
                 <a style={styles.link} href={pdf} target="_blank" rel="noreferrer">
-                  {t("cowDetails.viewReport","View PDF")}
+                  {t("pastHistory.viewPdf")}
                 </a>
               ) : (
-                <span style={styles.muted}>{t("cowDetails.noPdfFound","PDF not available")}</span>
+                <span style={styles.muted}>{t("pastHistory.noPdfFound")}</span>
               )}
               <button
                 type="button"
                 style={styles.outlineBtn}
                 onClick={() => handleOpenResult(scan)}
               >
-                {t("home.openResult", "Open result")}
+                {t("pastHistory.openResult")}
               </button>
               <div style={styles.thumbs}>
                 {["side","neck","back"].map((part)=> {
@@ -270,7 +273,7 @@ export default function PastHistory() {
                   return (
                     <img
                       key={part}
-                      src={`${fileBase}/uploads/${encodeURIComponent(f)}`}
+                      src={getUploadedFileUrl(f)}
                       alt={part}
                       style={styles.thumb}
                     />
@@ -288,7 +291,7 @@ export default function PastHistory() {
           type="button"
           onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
         >
-          {t("common.loadMore", "Load more")}
+          {t("common.loadMore")}
         </button>
       )}
     </div>

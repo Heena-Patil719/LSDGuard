@@ -9,6 +9,18 @@ const router = express.Router();
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 const FIREBASE_API_KEY =
   process.env.FIREBASE_API_KEY || "AIzaSyC5uAW-Ah28oPMtHpSdxkTc_b-R8bm3ARQ";
+const EMAILJS_SERVICE_ID = process.env.EMAILJS_SERVICE_ID || "service_mj99z0u";
+const EMAILJS_TEMPLATE_ID =
+  process.env.EMAILJS_RESET_TEMPLATE_ID ||
+  process.env.EMAILJS_TEMPLATE_ID ||
+  "template_zui8h1l";
+const EMAILJS_PUBLIC_KEY = process.env.EMAILJS_PUBLIC_KEY || "DQtGufAKcu7qTOoOA";
+const EMAILJS_PRIVATE_KEY = process.env.EMAILJS_PRIVATE_KEY || "";
+const HAS_SERVER_EMAIL_CONFIG = Boolean(
+  process.env.EMAILJS_SERVICE_ID &&
+    (process.env.EMAILJS_RESET_TEMPLATE_ID || process.env.EMAILJS_TEMPLATE_ID) &&
+    process.env.EMAILJS_PUBLIC_KEY,
+);
 
 /* ================= RATE LIMITER ================= */
 const authLimiter = rateLimit({
@@ -20,6 +32,49 @@ const authLimiter = rateLimit({
 /* ================= JWT HELPER ================= */
 const generateToken = (userId) =>
   jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: "7d" });
+
+const RESET_OTP_EXPIRY_MS = 10 * 60 * 1000;
+
+const createOtp = () => Math.floor(100000 + Math.random() * 900000).toString();
+
+const isStrongPassword = (password) =>
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(String(password || ""));
+
+const hasValidOtp = (user, otp) =>
+  Boolean(
+    user &&
+      user.otp &&
+      user.otpExpiry &&
+      String(user.otp) === String(otp || "").trim() &&
+      new Date(user.otpExpiry).getTime() > Date.now(),
+  );
+
+const sendResetOtpEmail = async ({ email, name, otp }) => {
+  const response = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      service_id: EMAILJS_SERVICE_ID,
+      template_id: EMAILJS_TEMPLATE_ID,
+      user_id: EMAILJS_PUBLIC_KEY,
+      ...(EMAILJS_PRIVATE_KEY ? { accessToken: EMAILJS_PRIVATE_KEY } : {}),
+      template_params: {
+        to_email: email,
+        to_name: name || "User",
+        otp,
+        passcode: otp,
+        verification_code: otp,
+        app_name: "LSDGuard",
+        message: `Your LSDGuard password reset verification code is ${otp}. It expires in 10 minutes.`,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(detail || "Unable to send reset email");
+  }
+};
 
 /* ================= SAFE USER RESPONSE ================= */
 const safeUser = (user) => ({
@@ -223,6 +278,155 @@ router.post("/login", authLimiter, async (req, res) => {
   } catch (err) {
     console.error("LOGIN ERROR:", err);
     res.status(500).json({ message: "Login failed" });
+  }
+});
+
+router.post("/forgot-password/request", authLimiter, async (req, res) => {
+  let { email } = req.body;
+
+  email = email?.trim().toLowerCase();
+
+  if (!email) {
+    return res.status(400).json({ message: "Email is required" });
+  }
+
+  try {
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({ message: "No account found with this email" });
+    }
+
+    if (user.authProvider === "google") {
+      return res.status(400).json({
+        message: "This account uses Google Sign-In. Please use the Google button.",
+      });
+    }
+
+    user.otp = createOtp();
+    user.otpExpiry = new Date(Date.now() + RESET_OTP_EXPIRY_MS);
+    await user.save();
+
+    if (HAS_SERVER_EMAIL_CONFIG) {
+      try {
+        await sendResetOtpEmail({
+          email: user.email,
+          name: user.name,
+          otp: user.otp,
+        });
+      } catch (emailError) {
+        user.otp = undefined;
+        user.otpExpiry = undefined;
+        await user.save();
+        console.error("FORGOT PASSWORD EMAIL ERROR:", emailError);
+        return res.status(500).json({
+          message: "Failed to send verification code email",
+        });
+      }
+    }
+
+    res.status(200).json({
+      message: HAS_SERVER_EMAIL_CONFIG
+        ? "Verification code sent successfully"
+        : "Verification code generated successfully",
+      expiresInSeconds: RESET_OTP_EXPIRY_MS / 1000,
+      deliveryMode: HAS_SERVER_EMAIL_CONFIG ? "server-emailjs" : "client-emailjs",
+      otp: HAS_SERVER_EMAIL_CONFIG ? undefined : user.otp,
+      name: user.name || "User",
+    });
+  } catch (err) {
+    console.error("FORGOT PASSWORD REQUEST ERROR:", err);
+    res.status(500).json({ message: "Failed to generate verification code" });
+  }
+});
+
+router.post("/forgot-password/verify", authLimiter, async (req, res) => {
+  let { email, otp } = req.body;
+
+  email = email?.trim().toLowerCase();
+  otp = String(otp || "").trim();
+
+  if (!email || !otp) {
+    return res.status(400).json({ message: "Email and verification code are required" });
+  }
+
+  try {
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({ message: "No account found with this email" });
+    }
+
+    if (!user.otp || !user.otpExpiry || new Date(user.otpExpiry).getTime() <= Date.now()) {
+      user.otp = undefined;
+      user.otpExpiry = undefined;
+      await user.save();
+      return res.status(400).json({ message: "Verification code has expired" });
+    }
+
+    if (!hasValidOtp(user, otp)) {
+      return res.status(400).json({ message: "Invalid verification code" });
+    }
+
+    res.status(200).json({ message: "Verification code verified successfully" });
+  } catch (err) {
+    console.error("FORGOT PASSWORD VERIFY ERROR:", err);
+    res.status(500).json({ message: "Failed to verify code" });
+  }
+});
+
+router.post("/forgot-password/reset", authLimiter, async (req, res) => {
+  let { email, otp, password } = req.body;
+
+  email = email?.trim().toLowerCase();
+  otp = String(otp || "").trim();
+
+  if (!email || !otp || !password) {
+    return res
+      .status(400)
+      .json({ message: "Email, verification code and new password are required" });
+  }
+
+  if (!isStrongPassword(password)) {
+    return res.status(400).json({
+      message:
+        "Password must be at least 8 characters and include uppercase, lowercase, number and special character",
+    });
+  }
+
+  try {
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(404).json({ message: "No account found with this email" });
+    }
+
+    if (user.authProvider === "google") {
+      return res.status(400).json({
+        message: "This account uses Google Sign-In. Please use the Google button.",
+      });
+    }
+
+    if (!user.otp || !user.otpExpiry || new Date(user.otpExpiry).getTime() <= Date.now()) {
+      user.otp = undefined;
+      user.otpExpiry = undefined;
+      await user.save();
+      return res.status(400).json({ message: "Verification code has expired" });
+    }
+
+    if (!hasValidOtp(user, otp)) {
+      return res.status(400).json({ message: "Invalid verification code" });
+    }
+
+    user.password = await bcrypt.hash(password, 12);
+    user.otp = undefined;
+    user.otpExpiry = undefined;
+    await user.save();
+
+    res.status(200).json({ message: "Password reset successful" });
+  } catch (err) {
+    console.error("FORGOT PASSWORD RESET ERROR:", err);
+    res.status(500).json({ message: "Failed to reset password" });
   }
 });
 

@@ -1,24 +1,29 @@
 const express = require("express");
 const router = express.Router();
 const User = require("../models/User");
-const multer = require("multer");
-const path = require("path");
+const upload = require("../config/multer");
 const Cow = require("../models/Cow");
 const Scan = require("../models/Scan");
 const axios = require("axios");
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, "uploads/");
-  },
-  filename: function (req, file, cb) {
-    cb(null, "profile_" + Date.now() + path.extname(file.originalname));
-  },
-});
-
-const upload = multer({ storage });
-
 const geocodeCache = {};
+
+function toPercentScore(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric < 0) return null;
+  return numeric <= 1 ? numeric * 100 : numeric;
+}
+
+function getStateKey(location = "") {
+  const normalized = String(location || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (normalized.length === 0) return null;
+  return normalized[normalized.length - 1].toLowerCase();
+}
+
 async function geocodeLocation(locationString) {
   if (!locationString) return null;
   if (geocodeCache[locationString]) return geocodeCache[locationString];
@@ -41,6 +46,44 @@ async function geocodeLocation(locationString) {
   }
   return null;
 }
+
+router.get("/platform-stats", async (_req, res) => {
+  try {
+    const [farmerCount, scanCount, users, scanScores] = await Promise.all([
+      User.countDocuments({ role: "Farmer" }),
+      Scan.countDocuments(),
+      User.find().select("location"),
+      Scan.find().select("avg_score"),
+    ]);
+
+    const stateCount = new Set(
+      users
+        .map((user) => getStateKey(user.location))
+        .filter(Boolean),
+    ).size;
+
+    const normalizedScores = scanScores
+      .map((scan) => toPercentScore(scan.avg_score))
+      .filter((score) => score !== null);
+
+    const averageAccuracy = normalizedScores.length
+      ? Math.round(
+          normalizedScores.reduce((sum, score) => sum + score, 0) /
+            normalizedScores.length,
+        )
+      : 0;
+
+    res.json({
+      farmers: farmerCount,
+      scans: scanCount,
+      states: stateCount,
+      accuracy: averageAccuracy,
+    });
+  } catch (err) {
+    console.error("platform-stats error:", err);
+    res.status(500).json({ message: "Failed to fetch platform stats" });
+  }
+});
 
 router.get("/outbreak-data", async (req, res) => {
   try {
@@ -203,7 +246,7 @@ router.put("/update/:id", upload.single("profileImage"), async (req, res) => {
       location: req.body.location,
       role: req.body.role,
     };
-    if (req.file) updateData.profileImage = req.file.filename;
+    if (req.file) updateData.profileImage = req.file.path;
 
     const user = await User.findByIdAndUpdate(req.params.id, updateData, {
       new: true,

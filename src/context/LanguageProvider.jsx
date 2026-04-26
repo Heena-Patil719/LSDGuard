@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { LanguageContext } from "./languageContext";
-import { availableLanguages, translations } from "../i18n/translations";
+import { availableLanguages } from "../i18n/translations";
+import "../i18n";
 
 export function LanguageProvider({ children }) {
   const supportedLanguages = new Set(availableLanguages.map((item) => item.code));
@@ -15,36 +17,24 @@ export function LanguageProvider({ children }) {
     localStorage.setItem("language", safeLanguage);
   };
 
+  const { t: i18nT, i18n } = useTranslation();
+
   useEffect(() => {
+    if (i18n.language !== language) {
+      i18n.changeLanguage(language);
+    }
     document.documentElement.lang = language;
-  }, [language]);
+  }, [i18n, language]);
 
   const value = useMemo(() => {
-    const t = (key, fallback = key, params = {}) => {
-      const scoped = translations[language] || translations.en;
-      const fromSelected = getNestedValue(scoped, key);
-      const fromEnglish = getNestedValue(translations.en, key);
-      const resolved =
-        fromSelected !== undefined
-          ? fromSelected
-          : fromEnglish !== undefined
-            ? fromEnglish
-            : fallback;
+    const t = (key, fallback = key, params = {}) =>
+      i18nT(key, {
+        ...params,
+        defaultValue: fallback,
+      });
 
-      if (typeof resolved !== "string") return resolved;
-
-      return Object.entries(params).reduce(
-        (result, [paramKey, paramValue]) =>
-          result.replaceAll(`{{${paramKey}}}`, String(paramValue)),
-        resolved,
-      );
-    };
-
-    const translateCowName = (name) => {
-      const base = typeof name === "string" && name.trim() ? name.trim() : t("common.cow");
-      const slug = slugify(base);
-      return t(`cowNames.${slug}`, base);
-    };
+    const translateCowName = (name) =>
+      typeof name === "string" && name.trim() ? name.trim() : t("common.cow");
 
     return {
       language,
@@ -53,20 +43,7 @@ export function LanguageProvider({ children }) {
       t,
       translateCowName,
     };
-  }, [language]);
+  }, [i18nT, language]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
-}
-
-function getNestedValue(obj, path) {
-  return path.split(".").reduce((acc, key) => (acc ? acc[key] : undefined), obj);
-}
-
-function slugify(input) {
-  return input
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "") || "default";
 }

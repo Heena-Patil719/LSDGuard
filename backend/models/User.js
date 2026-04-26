@@ -45,7 +45,7 @@ lng: { type: Number, default: null },
       default: null,
     },
 
-    // 🔐 OTP fields
+    // OTP fields used for signup/reset verification
     otp: {
       type: String,
     },

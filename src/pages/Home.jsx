@@ -3,6 +3,8 @@ import {
   Activity,
   AlertCircle,
   Bell,
+  Check,
+  ChevronDown,
   Eye,
   List,
   Menu,
@@ -17,33 +19,39 @@ import { useNavigate } from "react-router-dom";
 import HamburgerDrawer from "./HamburgerDrawer";
 import { useLanguage } from "../context/useLanguage";
 import { useRef } from "react";
+import { useTranslatedTexts } from "../hooks/useTranslatedText";
 import { getCow, getCowScans } from "../services/api";
 import { apiBase, getCowImageUrl } from "../utils/image";
 import { useResolvedImage } from "../hooks/useResolvedImage";
 
 export default function Home({ setTheme }) {
-  const reminderIntervalMs = 12 * 60 * 60 * 1000;
   const storedUser = localStorage.getItem("user");
   const parsedUser = storedUser ? JSON.parse(storedUser) : null;
   const [user, setUser] = useState(parsedUser);
   const [cows, setCows] = useState([]);
+  const [weeklyScans, setWeeklyScans] = useState(0);
   const [selectedCow, setSelectedCow] = useState(null);
   const [selectedCowScans, setSelectedCowScans] = useState([]);
   const [cowImageBroken, setCowImageBroken] = useState(false);
   const [activeWeeklyDay, setActiveWeeklyDay] = useState(null);
   const [showCowSelector, setShowCowSelector] = useState(false);
+  const [cowDropdownOpen, setCowDropdownOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showNotificationSheet, setShowNotificationSheet] = useState(false);
   const [locationPrompted, setLocationPrompted] = useState(false);
-  // Filter: "all" | "pending" | "upcoming"
   const [notifFilter, setNotifFilter] = useState("all");
-  const { t, translateCowName } = useLanguage();
-  const formatCowName = (name) => translateCowName(name);
+  const { t } = useLanguage();
+  const translatedNames = useTranslatedTexts(cows.map((cow) => cow.cowName));
+  const translatedNameMap = new Map(
+    cows.map((cow, index) => [cow.cowName, translatedNames[index] || cow.cowName]),
+  );
+  const formatCowName = (name) => translatedNameMap.get(name) || name || t("common.cow");
   const userName = user?.name || "";
   const selectedCowImageUrl = useResolvedImage(getCowImageUrl(selectedCow));
 
   const navigate = useNavigate();
   const notifRef = useRef(null);
+  const cowSelectorRef = useRef(null);
 
   const resolveLocationLabel = async (latitude, longitude) => {
     const geoResponse = await fetch(
@@ -157,14 +165,32 @@ export default function Home({ setTheme }) {
     setCowImageBroken(false);
   }, [selectedCow?._id]);
 
+  useEffect(() => {
+    if (!showCowSelector) {
+      setCowDropdownOpen(false);
+      return;
+    }
+
+    const handleOutsideClick = (event) => {
+      if (!cowSelectorRef.current?.contains(event.target)) {
+        setCowDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [showCowSelector]);
+
   const handleSelectedCowChange = async (cowId) => {
     if (!cowId) {
       setSelectedCow(null);
+      setCowDropdownOpen(false);
       return;
     }
 
     const fallbackCow = cows.find((item) => item._id === cowId) || null;
     setSelectedCow(fallbackCow);
+    setCowDropdownOpen(false);
 
     try {
       const freshCow = await getCow(cowId);
@@ -202,6 +228,40 @@ export default function Home({ setTheme }) {
     };
   }, [selectedCow?._id]);
 
+  useEffect(() => {
+    if (!cows.length) {
+      setWeeklyScans(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    Promise.all(
+      cows.map((cow) =>
+        getCowScans(cow._id).catch(() => []),
+      ),
+    )
+      .then((scanGroups) => {
+        if (cancelled) return;
+
+        const allScans = scanGroups.flat();
+        const currentWeekCount = allScans.filter((scan) =>
+          isWithinCurrentWeek(scan?.createdAt),
+        ).length;
+
+        setWeeklyScans(currentWeekCount);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWeeklyScans(0);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cows]);
+
   const totalCows = cows.length;
   const vaccinatedCount = cows.reduce(
     (sum, cow) => sum + Number(cow.vaccinationsDone || 0),
@@ -212,9 +272,6 @@ export default function Home({ setTheme }) {
     0,
   );
   const femaleCows = cows.filter((cow) => cow.gender === "Female").length;
-  const weeklyScans = selectedCow
-    ? selectedCowScans.filter((scan) => isWithinLastDays(scan?.createdAt, 7)).length
-    : 0;
   const healthScore = Math.max(72, Math.min(96, 82 + totalCows * 2));
   const selectedCowWeeklyActivity = selectedCow
     ? buildWeeklyActivity(selectedCow, selectedCowScans)
@@ -222,6 +279,7 @@ export default function Home({ setTheme }) {
   const highlightedWeeklyDay =
     selectedCowWeeklyActivity[activeWeeklyDay ?? (selectedCowWeeklyActivity.length - 1)] || null;
   const latestWeeklyScore = selectedCowWeeklyActivity.at(-1)?.value ?? null;
+  const inspectActive = showCowSelector || Boolean(selectedCow);
 
   useEffect(() => {
     if (!selectedCowWeeklyActivity.length) {
@@ -232,9 +290,6 @@ export default function Home({ setTheme }) {
     setActiveWeeklyDay(selectedCowWeeklyActivity.length - 1);
   }, [selectedCow?._id, selectedCowWeeklyActivity.length]);
 
-  // ─── UPDATED: build notifications with pending/upcoming classification ───────
-  // Only include cows where vaccinationsPending > 0 OR upcomingVaccinationDate exists
-  // Exclude cows where ALL vaccinations are completed (pending === 0 AND no upcoming date)
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -242,34 +297,26 @@ export default function Home({ setTheme }) {
     .map((cow) => {
       const pendingCount = Number(cow.vaccinationsPending || 0);
 
-      // Pending vaccination date
       const pendingRawDate = cow.pendingVaccinationDate
         ? new Date(cow.pendingVaccinationDate)
         : null;
       const pendingDateValid =
         pendingRawDate && !Number.isNaN(pendingRawDate.getTime());
 
-      // Upcoming vaccination date (a separate field for scheduled future vaccines)
-      // Falls back to pendingVaccinationDate if no separate upcoming field
       const upcomingRawDate = cow.upcomingVaccinationDate
         ? new Date(cow.upcomingVaccinationDate)
         : null;
       const upcomingDateValid =
         upcomingRawDate && !Number.isNaN(upcomingRawDate.getTime());
 
-      // Determine type:
-      // "pending" → vaccinationsPending > 0
-      // "upcoming" → vaccinationsPending === 0 but upcomingVaccinationDate is set in the future
-      // Skip entirely if pending === 0 and no upcoming date (i.e. vaccination completed)
       const hasPending = pendingCount > 0;
       const hasUpcoming =
         upcomingDateValid && upcomingRawDate >= today;
 
-      if (!hasPending && !hasUpcoming) return null; // ← completed, skip
+      if (!hasPending && !hasUpcoming) return null;
 
       const type = hasPending ? "pending" : "upcoming";
 
-      // Choose which date/doctor to display
       const displayDate = hasPending
         ? pendingRawDate
         : upcomingRawDate;
@@ -279,7 +326,7 @@ export default function Home({ setTheme }) {
         id: cow._id,
         cowName: formatCowName(cow.cowName),
         pendingCount,
-        type, // "pending" | "upcoming"
+        type,
         doctorName:
           cow.pendingVaccinationDoctor || t("home.doctorNotAdded"),
         formattedDate: displayDateValid
@@ -301,8 +348,7 @@ export default function Home({ setTheme }) {
         rawDate: displayDate,
       };
     })
-    .filter(Boolean) // remove nulls (completed cows)
-    // ── Sort: pending FIRST, then upcoming; within each group sort by date asc
+    .filter(Boolean)
     .sort((a, b) => {
       if (a.type !== b.type) {
         return a.type === "pending" ? -1 : 1;
@@ -311,7 +357,6 @@ export default function Home({ setTheme }) {
       return 0;
     });
 
-  // ─── Filtered list for display based on active tab ───────────────────────────
   const filteredNotifications =
     notifFilter === "all"
       ? vaccinationNotifications
@@ -323,31 +368,6 @@ export default function Home({ setTheme }) {
   const upcomingNotifCount = vaccinationNotifications.filter(
     (n) => n.type === "upcoming",
   ).length;
-
-  useEffect(() => {
-    if (!vaccinationNotifications.length) return;
-
-    const now = Date.now();
-    const shouldOpen = vaccinationNotifications.some((notification) => {
-      const reminderKey = `vaccinationReminder:${notification.id}`;
-      const lastShown = Number(localStorage.getItem(reminderKey) || 0);
-      return !lastShown || now - lastShown >= reminderIntervalMs;
-    });
-
-    if (shouldOpen) {
-      vaccinationNotifications.forEach((notification) => {
-        localStorage.setItem(
-          `vaccinationReminder:${notification.id}`,
-          String(now),
-        );
-      });
-      const timer = window.setTimeout(() => {
-        setShowNotificationSheet(true);
-      }, 0);
-
-      return () => window.clearTimeout(timer);
-    }
-  }, [vaccinationNotifications, reminderIntervalMs]);
 
   useEffect(() => {
     if (showNotificationSheet && notifRef.current) {
@@ -363,7 +383,7 @@ export default function Home({ setTheme }) {
         String(now),
       );
     });
-    setNotifFilter("all"); // reset filter when opening
+    setNotifFilter("all");
     setShowNotificationSheet(true);
   };
 
@@ -442,12 +462,14 @@ export default function Home({ setTheme }) {
             title={t("home.weeklyScans")}
             value={String(weeklyScans)}
             subtext={t("home.latestActivity")}
+            tone="mint"
           />
           <StatCard
             icon={<Syringe size={18} color="#166534" />}
             title={t("home.vaccinations")}
             value={String(vaccinatedCount)}
             subtext={t("home.completedShots")}
+            tone="sage"
           />
           <StatCard
             icon={<AlertCircle size={18} color="#92400e" />}
@@ -469,12 +491,17 @@ export default function Home({ setTheme }) {
 
           <div style={styles.actionRow}>
             <button
+              type="button"
               style={{
                 ...styles.primaryBtn,
-                ...((showCowSelector || selectedCow) ? styles.btnDisabled : {}),
+                ...(inspectActive ? styles.btnDisabled : null),
               }}
-              disabled={!!(showCowSelector || selectedCow)}
-              onClick={() => navigate("/add-cow")}
+              disabled={inspectActive}
+              onClick={() => {
+                setShowCowSelector(false);
+                setCowDropdownOpen(false);
+                navigate("/add-cow");
+              }}
             >
               <span style={styles.actionIconWrapPrimary}>
                 <Plus size={16} />
@@ -483,30 +510,44 @@ export default function Home({ setTheme }) {
             </button>
 
             <button
+              type="button"
               style={{
                 ...styles.secondaryBtn,
                 ...styles.inspectBtn,
-                ...(showCowSelector || selectedCow ? styles.secondaryBtnActive : {}),
+                ...(inspectActive ? styles.secondaryBtnActive : {}),
               }}
               onClick={() => {
                 setShowCowSelector((current) => !current);
-                if (showCowSelector) setSelectedCow(null);
+                if (showCowSelector) {
+                  setSelectedCow(null);
+                  setCowDropdownOpen(false);
+                }
+              }}
+              onDoubleClick={() => {
+                setShowCowSelector(false);
+                setSelectedCow(null);
+                setCowDropdownOpen(false);
               }}
             >
               <span style={styles.actionIconWrapInspect}>
                 <Eye size={16} />
               </span>
-              <span style={styles.actionLabel}>{t("home.inspectCow", "Inspect Cow")}</span>
+              <span style={styles.actionLabel}>{t("home.inspectCow")}</span>
             </button>
 
             <button
+              type="button"
               style={{
                 ...styles.secondaryBtn,
                 ...styles.viewBtn,
-                ...((showCowSelector || selectedCow) ? styles.btnDisabled : {}),
+                ...(inspectActive ? styles.btnDisabled : null),
               }}
-              disabled={!!(showCowSelector || selectedCow)}
-              onClick={() => navigate("/cows")}
+              disabled={inspectActive}
+              onClick={() => {
+                setShowCowSelector(false);
+                setCowDropdownOpen(false);
+                navigate("/view-cows");
+              }}
             >
               <span style={styles.actionIconWrapView}>
                 <List size={16} />
@@ -516,19 +557,67 @@ export default function Home({ setTheme }) {
           </div>
 
           {showCowSelector ? (
-            <div style={styles.dropdownWrap}>
-              <select
-                style={styles.dropdown}
-                value={selectedCow?._id || ""}
-                onChange={(e) => handleSelectedCowChange(e.target.value)}
+            <div style={styles.dropdownWrap} ref={cowSelectorRef}>
+              <button
+                type="button"
+                style={{
+                  ...styles.dropdownTrigger,
+                  ...(cowDropdownOpen ? styles.dropdownTriggerOpen : null),
+                }}
+                onClick={() => setCowDropdownOpen((current) => !current)}
               >
-                <option value="">{t("home.selectCow")}</option>
-                {cows.map((cow) => (
-                  <option key={cow._id} value={cow._id}>
-                    {formatCowName(cow.cowName)}
-                  </option>
-                ))}
-              </select>
+                <span
+                  style={{
+                    ...styles.dropdownTriggerText,
+                    ...(!selectedCow ? styles.dropdownPlaceholder : null),
+                  }}
+                >
+                  {selectedCow
+                    ? formatCowName(selectedCow.cowName)
+                    : t("home.selectCow")}
+                </span>
+                <ChevronDown
+                  size={20}
+                  color="#1f2937"
+                  style={{
+                    transform: cowDropdownOpen ? "rotate(180deg)" : "rotate(0deg)",
+                    transition: "transform 160ms ease",
+                  }}
+                />
+              </button>
+
+              {cowDropdownOpen ? (
+                <div style={styles.dropdownPanel}>
+                  <button
+                    type="button"
+                    style={{
+                      ...styles.dropdownOption,
+                      ...(!selectedCow ? styles.dropdownOptionActive : null),
+                    }}
+                    onClick={() => handleSelectedCowChange("")}
+                  >
+                    <span>{t("home.selectCow")}</span>
+                    {!selectedCow ? <Check size={18} color="#177a3c" /> : null}
+                  </button>
+
+                  {cows.map((cow) => (
+                    <button
+                      key={cow._id}
+                      type="button"
+                      style={{
+                        ...styles.dropdownOption,
+                        ...(selectedCow?._id === cow._id ? styles.dropdownOptionActive : null),
+                      }}
+                      onClick={() => handleSelectedCowChange(cow._id)}
+                    >
+                      <span>{formatCowName(cow.cowName)}</span>
+                      {selectedCow?._id === cow._id ? (
+                        <Check size={18} color="#177a3c" />
+                      ) : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
 
@@ -578,7 +667,7 @@ export default function Home({ setTheme }) {
                   value={`${selectedCow.milkProduction || 0} L`}
                 />
                 <InfoMetric
-                  icon={<Syringe size={16} color="#166534" />}
+                  icon={<Syringe size={16} color="#166634" />}
                   label={t("home.vaccinated")}
                   value={String(selectedCow.vaccinationsDone || 0)}
                 />
@@ -618,7 +707,6 @@ export default function Home({ setTheme }) {
                 </div>
               </div>
 
-              {/* ─── Start New Scan button inside the cow profile card ─────── */}
               <button
                 style={styles.scanBtn}
                 onClick={() => navigate(`/scan/${selectedCow._id}`)}
@@ -632,25 +720,42 @@ export default function Home({ setTheme }) {
               <div style={styles.emptyIcon}>🐄</div>
               <div style={styles.emptyTitle}>{t("home.noCowSelected")}</div>
               <div style={styles.emptyText}>
-                {t(
-                  "home.noCowSelectedText",
-                  "Pick a cow from the list above to monitor her health or to upload a scan.",
-                )}
+                {t("home.noCowSelectedText")}
               </div>
             </div>
           ) : (
             <div style={styles.inspectHint}>
-              <span style={styles.inspectHintIcon}>👆</span>
               <div style={styles.inspectHintContent}>
-                <span style={styles.inspectHintTitle}>
-                  {t("home.inspectCow", "Inspect Cow")}
-                </span>
-                <span style={styles.inspectHintText}>
-                  {t(
-                    "home.inspectCowHint",
-                    "Tap the Inspect Cow button to select a cow — view her health details or upload a scan for her.",
-                  )}
-                </span>
+                <div style={styles.inspectHintItem}>
+                  <span style={styles.inspectHintBullet}>+</span>
+                  <div style={styles.inspectHintCopy}>
+                    <span style={styles.inspectHintTitle}>{t("home.addNewCow")}</span>
+                    <span style={styles.inspectHintText}>{t("home.addNewCowHint")}</span>
+                  </div>
+                </div>
+
+                <div style={{ ...styles.inspectHintItem, marginTop: "12px" }}>
+                  <span style={styles.inspectHintBullet}>◎</span>
+                  <div style={styles.inspectHintCopy}>
+                    <span style={styles.inspectHintTitle}>
+                      {t("home.inspectCow")}
+                    </span>
+                    <span style={styles.inspectHintText}>
+                      {t(
+                        "home.inspectCowHint",
+                        "Tap the Inspect Cow button to select a cow — view their health details or upload a scan for them.",
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ ...styles.inspectHintItem, marginTop: "12px" }}>
+                  <span style={styles.inspectHintBullet}>≡</span>
+                  <div style={styles.inspectHintCopy}>
+                    <span style={styles.inspectHintTitle}>{t("home.viewAllCows")}</span>
+                    <span style={styles.inspectHintText}>{t("home.viewAllCowsHint")}</span>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -666,8 +771,8 @@ export default function Home({ setTheme }) {
                 </h3>
                 <p style={styles.activitySummary}>
                   {latestWeeklyScore !== null
-                    ? `Daily care score based on milk, scan symptoms, vaccination status, feeding signals, and movement trends. Today: ${latestWeeklyScore}%.`
-                    : "Daily care score based on milk, scan symptoms, vaccination status, feeding signals, and movement trends."}
+                    ? t("home.weeklySummaryToday", { score: latestWeeklyScore })
+                    : t("home.weeklySummary")}
                 </p>
               </div>
             </div>
@@ -678,10 +783,10 @@ export default function Home({ setTheme }) {
                   <div style={styles.activityInsightTop}>
                     <div>
                       <div style={styles.activityInsightEyebrow}>
-                        {highlightedWeeklyDay.day} overview
+                        {t("home.dayOverview", { day: highlightedWeeklyDay.day })}
                       </div>
                       <div style={styles.activityInsightTitle}>
-                        Care score {highlightedWeeklyDay.value}%
+                        {t("home.careScore", { score: highlightedWeeklyDay.value })}
                       </div>
                     </div>
                     <span
@@ -730,14 +835,14 @@ export default function Home({ setTheme }) {
                         <strong>{item.day}</strong> {item.value}%
                       </div>
                     ) : null}
-<div style={styles.barScorePill}>{item.value}%</div>
+                    <div style={styles.barScorePill}>{item.value}%</div>
                     <div style={styles.barTrack}>
                       <div
                         style={{
                           ...styles.barFill,
                           ...getBarFillStyle(item.value),
                           height: item.value ? `${item.value}%` : "0%",
-opacity: item.value ? 1 : 0.2,
+                          opacity: item.value ? 1 : 0.2,
                         }}
                       />
                     </div>
@@ -760,31 +865,40 @@ opacity: item.value ? 1 : 0.2,
             </div>
           </div>
 
-<button
-  style={styles.alertBtn}
-  onClick={() => navigate("/outbreak-map")}
->{t("home.outbreakBtn")}</button>
-        </div>
-
-        <div style={styles.quickActions}>
-          <div style={styles.quickTitle}>{t("home.quickActions")}</div>
-
           <button
-            style={styles.actionBtn}
-            onClick={() => navigate("/past-history")}
-          >
-            <Sparkles size={18} />
-            {t("home.viewPastHistory")}
-          </button>
+            style={styles.alertBtn}
+            onClick={() => navigate("/outbreak-map")}
+          >{t("home.outbreakBtn")}</button>
         </div>
 
-        <p style={styles.footerText}>{t("home.footerText")}</p>
+        <div style={styles.bottomDock}>
+          <div style={styles.quickActions}>
+            <div style={styles.quickTitle}>{t("home.quickActions")}</div>
+
+            <button
+              style={styles.actionBtn}
+              onClick={() => navigate("/past-history")}
+            >
+              <Sparkles size={18} />
+              {t("home.viewPastHistory")}
+            </button>
+          </div>
+
+          <p style={styles.footerText}>{t("home.footerText")}</p>
+        </div>
       </div>
 
       {/* ─── NOTIFICATION SHEET ──────────────────────────────────────────────── */}
       {showNotificationSheet && (
-        <div style={styles.notificationOverlay} ref={notifRef}>
-          <div style={styles.notificationSheet}>
+        <div
+          style={styles.notificationOverlay}
+          ref={notifRef}
+          onClick={() => setShowNotificationSheet(false)}
+        >
+          <div
+            style={styles.notificationSheet}
+            onClick={(event) => event.stopPropagation()}
+          >
             <div style={styles.notificationHead}>
               <div>
                 <div style={styles.sectionEyebrow}>
@@ -803,7 +917,6 @@ opacity: item.value ? 1 : 0.2,
               </button>
             </div>
 
-            {/* ── Summary counts row ─────────────────────────────────────── */}
             <div style={styles.notifSummaryRow}>
               <div style={styles.notifSummaryChip}>
                 <span style={styles.notifSummaryDot("pending")} />
@@ -819,7 +932,6 @@ opacity: item.value ? 1 : 0.2,
               </div>
             </div>
 
-            {/* ── Filter tabs ────────────────────────────────────────────── */}
             <div style={styles.filterTabRow}>
               {[
                 { key: "all", label: `All (${vaccinationNotifications.length})` },
@@ -846,7 +958,6 @@ opacity: item.value ? 1 : 0.2,
               ))}
             </div>
 
-            {/* ── Notification list ──────────────────────────────────────── */}
             {filteredNotifications.length > 0 ? (
               <div style={styles.notificationList}>
                 {filteredNotifications.map((notification) => (
@@ -875,7 +986,6 @@ opacity: item.value ? 1 : 0.2,
                       </div>
                     </div>
 
-                    {/* Show pending count only if pending > 0 */}
                     {notification.pendingCount > 0 && (
                       <div style={styles.notificationPendingCount}>
                         {notification.pendingCount}{" "}
@@ -937,14 +1047,32 @@ function MiniMetric({ label, value }) {
 }
 
 function StatCard({ icon, title, value, subtext, tone }) {
+  const cardToneStyle =
+    tone === "mint"
+      ? styles.statCardMint
+      : tone === "sage"
+        ? styles.statCardSage
+        : tone === "warm"
+          ? styles.statCardWarm
+          : null;
+
+  const iconToneStyle =
+    tone === "mint"
+      ? styles.statIconMint
+      : tone === "sage"
+        ? styles.statIconSage
+        : tone === "warm"
+          ? styles.statIconWarm
+          : null;
+
   return (
     <div
       style={{
         ...styles.statCard,
-        ...(tone === "warm" ? styles.statCardWarm : null),
+        ...cardToneStyle,
       }}
     >
-      <div style={styles.statIcon}>{icon}</div>
+      <div style={{ ...styles.statIcon, ...iconToneStyle }}>{icon}</div>
       <div style={styles.statValue}>{value}</div>
       <div style={styles.statTitle}>{title}</div>
       <div style={styles.statSubtext}>{subtext}</div>
@@ -978,10 +1106,7 @@ function buildWeeklyActivity(cow, scans) {
   return days.map((date) => {
     const dayScans = sortedScans.filter((scan) => isSameDay(scan?.createdAt, date));
     const hasScan = dayScans.length > 0;
-    const recentScan = [...sortedScans]
-      .reverse()
-      .find((scan) => new Date(scan.createdAt) <= endOfDay(date));
-const primaryScan = dayScans.at(-1) || null;
+    const primaryScan = dayScans.at(-1) || null;
 
     const milkScore = getMilkScore(cow, primaryScan);
     const healthScore = getHealthScanScore(primaryScan);
@@ -989,22 +1114,19 @@ const primaryScan = dayScans.at(-1) || null;
     const feedingScore = getFeedingScore(primaryScan);
     const activityScore = getActivityScore(primaryScan, dayScans.length);
 
-   let value;
+    let value;
 
-if (!hasScan) {
-  // 👉 NO SCAN → fallback score OR empty
-  value = null; // 👈 for empty graph
-  // OR use fallback:
-  // value = getFallbackScore(cow);
-} else {
-  value = Math.round(
-    milkScore * 0.3 +
-    healthScore * 0.3 +
-    vaccinationScore * 0.15 +
-    feedingScore * 0.15 +
-    activityScore * 0.1
-  );
-}
+    if (!hasScan) {
+      value = null;
+    } else {
+      value = Math.round(
+        milkScore * 0.3 +
+        healthScore * 0.3 +
+        vaccinationScore * 0.15 +
+        feedingScore * 0.15 +
+        activityScore * 0.1
+      );
+    }
 
     return {
       day: date.toLocaleDateString("en-US", { weekday: "short" }),
@@ -1039,6 +1161,7 @@ function getLast7Days() {
     return date;
   });
 }
+
 function getFallbackScore(cow) {
   const milk = Number(cow?.milkProduction || 0);
   const age = Number(cow?.ageYears || 0);
@@ -1047,25 +1170,22 @@ function getFallbackScore(cow) {
 
   let score = 60;
 
-  // milk factor
   if (milk > 10) score += 10;
   else if (milk > 5) score += 5;
 
-  // age factor (younger = better)
   if (age <= 5) score += 8;
   else if (age <= 10) score += 4;
 
-  // vaccination
   const total = done + pending;
   if (total > 0) {
     score += Math.round((done / total) * 15);
   }
 
-  // penalty for missed
   if (pending > 0) score -= 8;
 
   return clamp(score, 40, 90);
 }
+
 function getMilkScore(cow, scan) {
   const baseline = Number(cow?.milkProduction || 0);
   if (baseline <= 0) return 82;
@@ -1233,6 +1353,20 @@ function isWithinLastDays(value, days, relativeTo = new Date()) {
   return date >= start && date <= end;
 }
 
+function isWithinCurrentWeek(value, relativeTo = new Date()) {
+  if (!value) return false;
+
+  const date = new Date(value);
+  const currentDate = startOfDay(relativeTo);
+  const start = startOfDay(currentDate);
+  start.setDate(currentDate.getDate() - currentDate.getDay());
+
+  const end = endOfDay(start);
+  end.setDate(start.getDate() + 6);
+
+  return date >= start && date <= end;
+}
+
 function startOfDay(value) {
   const date = new Date(value);
   date.setHours(0, 0, 0, 0);
@@ -1252,22 +1386,26 @@ function clamp(value, min, max) {
 const styles = {
   container: {
     position: "relative",
-    minHeight: "100vh",
-    overflowY: "auto",
+    minHeight: "auto",
+    display: "block",
+    overflowY: "visible",
     background: "var(--background)",
     color: "var(--text)",
     fontFamily: "Georgia, 'Times New Roman', serif",
+    margin: 0,
+    padding: 0,
   },
 
   hero: {
     position: "relative",
     overflow: "hidden",
-    padding: "18px 18px 22px",
+    padding: "52px 18px 22px",
     background:
       "linear-gradient(180deg, #1f8b4c 0%, #2ea25d 48%, #65be7e 100%)",
     borderBottomLeftRadius: "28px",
     borderBottomRightRadius: "28px",
     boxShadow: "0 14px 32px rgba(26, 90, 52, 0.18)",
+    marginTop: 0,
   },
 
   heroGlow: {
@@ -1415,6 +1553,7 @@ const styles = {
 
   body: {
     padding: "16px",
+    display: "block",
   },
 
   spotlightCard: {
@@ -1500,15 +1639,28 @@ const styles = {
   },
 
   statCard: {
-    background: "var(--card)",
+    background: "linear-gradient(180deg, #ffffff 0%, #f7fbf8 100%)",
     borderRadius: "20px",
     padding: "16px 12px",
     textAlign: "center",
     boxShadow: "0 8px 22px rgba(35, 74, 42, 0.06)",
+    border: "1px solid rgba(47, 183, 101, 0.08)",
+    width: "100%",
+  },
+
+  statCardMint: {
+    background: "linear-gradient(180deg, #f5fcf8 0%, #eef9f3 100%)",
+    border: "1px solid rgba(122, 205, 162, 0.24)",
+  },
+
+  statCardSage: {
+    background: "linear-gradient(180deg, #f7fbf6 0%, #f0f7ee 100%)",
+    border: "1px solid rgba(140, 191, 146, 0.22)",
   },
 
   statCardWarm: {
-    background: "linear-gradient(180deg, var(--warning-soft) 0%, var(--card) 100%)",
+    background: "linear-gradient(180deg, #fff8ef 0%, #fff3e2 100%)",
+    border: "1px solid rgba(240, 196, 131, 0.24)",
   },
 
   statIcon: {
@@ -1520,6 +1672,18 @@ const styles = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  statIconMint: {
+    background: "#e8f7ef",
+  },
+
+  statIconSage: {
+    background: "#edf6ea",
+  },
+
+  statIconWarm: {
+    background: "#fff0da",
   },
 
   statValue: {
@@ -1795,7 +1959,6 @@ const styles = {
     borderBottom: "1px dashed var(--muted-border)",
   },
 
-  // ─── Scan button inside the cow profile card ─────────────────────────────────
   scanBtn: {
     width: "100%",
     marginTop: "16px",
@@ -1849,47 +2012,58 @@ const styles = {
     lineHeight: 1.5,
   },
 
+  // ─── Option C: clean white card ──────────────────────────────────────────────
   inspectHint: {
     marginTop: "16px",
-    padding: "14px",
-    borderRadius: "16px",
-    background: "linear-gradient(135deg, #edf8f0 0%, #dcefe2 100%)",
-    border: "1px dashed rgba(47, 183, 101, 0.3)",
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "12px",
+    padding: "16px",
+    borderRadius: "18px",
+    background: "#ffffff",
+    border: "1px solid rgba(47, 183, 101, 0.18)",
+    boxShadow: "0 4px 14px rgba(35, 74, 42, 0.06)",
   },
 
-  inspectHintIcon: {
-    fontSize: "22px",
-    lineHeight: 1,
+  inspectHintItem: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "10px",
+  },
+
+  inspectHintBullet: {
+    width: "24px",
+    height: "24px",
+    borderRadius: "999px",
+    background: "#edf8f0",
+    color: "#166534",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontSize: "14px",
+    fontWeight: "800",
     flexShrink: 0,
-    marginTop: "2px",
   },
 
   inspectHintContent: {
     display: "flex",
     flexDirection: "column",
-    gap: "5px",
+    gap: "0",
+  },
+
+  inspectHintCopy: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "3px",
   },
 
   inspectHintTitle: {
     color: "#166534",
-    fontSize: "14px",
+    fontSize: "13px",
     fontWeight: "700",
   },
 
-  inspectHintDot: {
-    width: "6px",
-    height: "6px",
-    borderRadius: "999px",
-    background: "rgba(34, 139, 78, 0.35)",
-  },
-
   inspectHintText: {
-    color: "#2f6a3f",
-    fontSize: "13px",
-    lineHeight: 1.5,
+    color: "#4b7560",
+    fontSize: "12px",
+    lineHeight: 1.45,
   },
 
   actionRow: {
@@ -2019,6 +2193,72 @@ const styles = {
 
   dropdownWrap: {
     marginTop: "16px",
+    position: "relative",
+  },
+
+  dropdownTrigger: {
+    width: "100%",
+    minHeight: "58px",
+    padding: "16px 18px",
+    borderRadius: "18px",
+    background: "linear-gradient(180deg, #ffffff 0%, #f5faf6 100%)",
+    border: "1px solid rgba(47, 183, 101, 0.16)",
+    boxShadow: "0 10px 22px rgba(35, 74, 42, 0.06)",
+    color: "var(--text)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    textAlign: "left",
+  },
+
+  dropdownTriggerOpen: {
+    border: "1px solid rgba(47, 183, 101, 0.24)",
+    boxShadow: "0 12px 24px rgba(35, 74, 42, 0.08)",
+  },
+
+  dropdownTriggerText: {
+    fontSize: "17px",
+    fontWeight: "700",
+    lineHeight: 1.3,
+    color: "var(--text)",
+  },
+
+  dropdownPlaceholder: {
+    color: "#5f6f63",
+  },
+
+  dropdownPanel: {
+    marginTop: "10px",
+    padding: "8px",
+    borderRadius: "18px",
+    background: "linear-gradient(180deg, #f7fbf8 0%, #edf6f0 100%)",
+    border: "1px solid rgba(47, 183, 101, 0.14)",
+    boxShadow: "0 18px 30px rgba(35, 74, 42, 0.1)",
+    maxHeight: "260px",
+    overflowY: "auto",
+  },
+
+  dropdownOption: {
+    width: "100%",
+    minHeight: "50px",
+    padding: "12px 14px",
+    borderRadius: "14px",
+    border: "none",
+    background: "transparent",
+    color: "var(--text)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    textAlign: "left",
+    fontSize: "16px",
+    fontWeight: "600",
+  },
+
+  dropdownOptionActive: {
+    background: "#ffffff",
+    boxShadow: "0 8px 18px rgba(35, 74, 42, 0.08)",
   },
 
   activityChart: {
@@ -2104,7 +2344,7 @@ const styles = {
     marginTop: "14px",
     background: "linear-gradient(135deg, var(--warning-soft) 0%, var(--card) 100%)",
     borderRadius: "24px",
-    padding: "18px",
+    padding: "20px",
     border: "1px solid var(--warning-border)",
     boxShadow: "0 10px 22px rgba(145, 102, 34, 0.08)",
   },
@@ -2133,46 +2373,51 @@ const styles = {
   },
 
   alertText: {
-    marginTop: "4px",
+    marginTop: "6px",
     color: "var(--warning-text)",
-    fontSize: "13px",
-    lineHeight: 1.5,
+    fontSize: "14px",
+    lineHeight: 1.6,
   },
 
   alertBtn: {
     width: "100%",
-    marginTop: "14px",
-    padding: "13px",
-    borderRadius: "14px",
+    marginTop: "16px",
+    padding: "15px",
+    borderRadius: "16px",
     border: "none",
     background: "var(--warning-soft-2)",
     color: "var(--warning-text)",
     fontWeight: "700",
-    fontSize: "14px",
+    fontSize: "15px",
+  },
+
+  bottomDock: {
+    marginTop: "14px",
+    paddingTop: "0",
+    paddingBottom: "8px",
   },
 
   quickActions: {
-    marginTop: "14px",
     background: "linear-gradient(180deg, #1f8d4d 0%, #1d7a43 100%)",
-    padding: "18px",
+    padding: "22px",
     borderRadius: "24px",
     boxShadow: "0 14px 26px rgba(29, 122, 67, 0.2)",
   },
 
   quickTitle: {
     color: "white",
-    fontSize: "18px",
+    fontSize: "20px",
     fontWeight: "700",
-    marginBottom: "12px",
+    marginBottom: "14px",
   },
 
   actionBtn: {
     width: "100%",
-    padding: "15px 14px",
-    borderRadius: "16px",
+    padding: "18px 16px",
+    borderRadius: "18px",
     border: "1px solid rgba(255,255,255,0.14)",
     marginTop: "10px",
-    fontSize: "15px",
+    fontSize: "16px",
     fontWeight: "700",
     background: "rgba(255,255,255,0.12)",
     color: "white",
@@ -2185,7 +2430,7 @@ const styles = {
 
   footerText: {
     textAlign: "center",
-    margin: "18px 0 8px",
+    margin: "18px 0 0",
     color: "var(--text-secondary)",
     fontSize: "13px",
   },
@@ -2238,7 +2483,6 @@ const styles = {
     padding: 0,
   },
 
-  // ── Summary row ──────────────────────────────────────────────────────────────
   notifSummaryRow: {
     display: "flex",
     gap: "10px",
@@ -2258,15 +2502,15 @@ const styles = {
     color: "var(--text)",
   },
 
+  // ─── UPDATED: upcoming dot → sage green instead of blue ──────────────────────
   notifSummaryDot: (type) => ({
     display: "inline-block",
     width: "8px",
     height: "8px",
     borderRadius: "50%",
-    background: type === "pending" ? "#f59e0b" : "#3b82f6",
+    background: type === "pending" ? "#f59e0b" : "#6aab82",
   }),
 
-  // ── Filter tabs ──────────────────────────────────────────────────────────────
   filterTabRow: {
     display: "flex",
     gap: "8px",
@@ -2293,7 +2537,6 @@ const styles = {
     border: "1px solid transparent",
   },
 
-  // ── Notification list ────────────────────────────────────────────────────────
   notificationList: {
     marginTop: "16px",
     display: "grid",
@@ -2312,9 +2555,10 @@ const styles = {
     background: "linear-gradient(135deg, rgba(251,191,36,0.06) 0%, var(--card) 100%)",
   },
 
+  // ─── UPDATED: upcoming card → sage green instead of blue ─────────────────────
   notificationCardUpcoming: {
-    borderLeft: "4px solid #3b82f6",
-    background: "linear-gradient(135deg, rgba(59,130,246,0.06) 0%, var(--card) 100%)",
+    borderLeft: "4px solid #6aab82",
+    background: "linear-gradient(135deg, rgba(106,171,130,0.08) 0%, var(--card) 100%)",
   },
 
   notificationCardTop: {
@@ -2344,9 +2588,10 @@ const styles = {
     color: "#92400e",
   },
 
+  // ─── UPDATED: upcoming badge → sage green instead of blue ────────────────────
   typeBadgeUpcoming: {
-    background: "rgba(59,130,246,0.12)",
-    color: "#1d4ed8",
+    background: "rgba(106,171,130,0.16)",
+    color: "#1e5e38",
   },
 
   notificationPendingCount: {

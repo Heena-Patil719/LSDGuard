@@ -122,7 +122,6 @@ export default function Signup() {
     });
   }, []);
 
-  /* ================= GOOGLE REDIRECT ================= */
   useEffect(() => {
     getRedirectResult(auth)
       .then(async (result) => {
@@ -136,7 +135,6 @@ export default function Signup() {
       });
   }, [navigate]);
 
-  /* ================= OTP TIMER ================= */
   useEffect(() => {
     let interval;
     if (otpSent && otpTimer > 0) {
@@ -150,7 +148,6 @@ export default function Signup() {
     return () => clearInterval(interval);
   }, [otpSent, otpTimer]);
 
-  /* ================= GOOGLE SIGNUP ================= */
   const googleSignup = async () => {
     try {
       if (window.innerWidth < 768) {
@@ -386,7 +383,11 @@ export default function Signup() {
             {otpSent && !otpVerified && (
               <>
                 <div className="field-label">{t("auth.enterOtp")}</div>
-                <input placeholder={t("auth.otpPlaceholder")} value={otp} onChange={(e) => setOtp(e.target.value)} />
+                <input
+                  placeholder={t("auth.otpPlaceholder")}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
 
                 <p className="auth-helper-text">{t("auth.timeRemaining")}: {otpTimer}s</p>
 
@@ -422,11 +423,11 @@ export default function Signup() {
 
                 {passwordTouched && !isValidPassword(password) && (
                   <div className="auth-error-box">
-                    • {t("auth.passwordRule1")}<br />
-                    • {t("auth.passwordRule2")}<br />
-                    • {t("auth.passwordRule3")}<br />
-                    • {t("auth.passwordRule4")}<br />
-                    • {t("auth.passwordRule5")}
+                    - {t("auth.passwordRule1")}<br />
+                    - {t("auth.passwordRule2")}<br />
+                    - {t("auth.passwordRule3")}<br />
+                    - {t("auth.passwordRule4")}<br />
+                    - {t("auth.passwordRule5")}
                   </div>
                 )}
 

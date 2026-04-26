@@ -1,21 +1,13 @@
 const express = require("express");
 const router = express.Router();
-const multer = require("multer");
+const upload = require("../config/multer");
+const cloudinary = require("../config/cloudinary");
 const Scan = require("../models/Scan");
 const fs = require("fs");
 const path = require("path");
+const https = require("https");
+const http = require("http");
 const PDFDocument = require("pdfkit");
-
-const storage = multer.diskStorage({
-destination: function(req,file,cb){
-cb(null,"uploads/");
-},
-filename:function(req,file,cb){
-cb(null,Date.now()+"-"+file.originalname);
-}
-});
-
-const upload = multer({ storage });
 
 const severityPalette = {
   None: { accent: "#22c55e", label: "Low" },
@@ -97,7 +89,21 @@ function buildDetectedSigns(severity) {
   ];
 }
 
-function buildRemedies(severity, symptoms = {}) {
+function normalizeRemedies(remedies) {
+  if (!Array.isArray(remedies)) return [];
+
+  return remedies
+    .map((item) => ({
+      title: String(item?.title || "").trim(),
+      purpose: String(item?.purpose || "").trim(),
+      steps: String(item?.steps || "").trim(),
+      evidence: String(item?.evidence || "").trim(),
+    }))
+    .filter((item) => item.title && item.purpose && item.steps)
+    .slice(0, 4);
+}
+
+function buildStaticRemedies(severity, symptoms = {}) {
   const level = (severity || "None").toString().toLowerCase();
   const flags = symptoms || {};
   const commonTopical = {
@@ -163,6 +169,59 @@ function drawSectionTitle(doc, title, color = "#0f172a") {
   doc.moveDown(0.25);
 }
 
+function isRemoteFile(value = "") {
+  return /^https?:\/\//i.test(String(value || "").trim());
+}
+
+function fetchRemoteBuffer(url) {
+  const client = url.startsWith("https://") ? https : http;
+
+  return new Promise((resolve, reject) => {
+    client
+      .get(url, (response) => {
+        if (
+          response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          response.headers.location
+        ) {
+          response.resume();
+          resolve(fetchRemoteBuffer(response.headers.location));
+          return;
+        }
+
+        if (response.statusCode !== 200) {
+          response.resume();
+          reject(new Error(`Failed to fetch image: ${response.statusCode}`));
+          return;
+        }
+
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => resolve(Buffer.concat(chunks)));
+      })
+      .on("error", reject);
+  });
+}
+
+async function resolvePdfImageSource(fileValue, uploadsDir) {
+  const normalized = String(fileValue || "").trim();
+  if (!normalized) return null;
+
+  if (isRemoteFile(normalized)) {
+    try {
+      return await fetchRemoteBuffer(normalized);
+    } catch (err) {
+      console.warn("Could not fetch remote image for PDF:", normalized, err.message);
+      return null;
+    }
+  }
+
+  const localName = path.basename(normalized);
+  const localPath = path.join(uploadsDir, localName);
+  if (!fs.existsSync(localPath)) return null;
+  return localPath;
+}
+
 async function createPdfReport(scanDoc) {
   const uploadsDir = path.join(__dirname, "..", "uploads");
   if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
@@ -194,7 +253,10 @@ async function createPdfReport(scanDoc) {
     vaccinated: scanDoc.symptom_vaccinated,
   };
   const detectedSigns = buildDetectedSigns(severity);
-  const remedies = buildRemedies(severity, symptoms);
+  const remedies =
+    normalizeRemedies(scanDoc.remedies).length > 0
+      ? normalizeRemedies(scanDoc.remedies)
+      : buildStaticRemedies(severity, symptoms);
   const nearbyVets = getNearbyVets(village);
 
   doc.roundedRect(30, 24, 535, 745, 24).fillAndStroke("#ffffff", "#dcfce7");
@@ -212,11 +274,11 @@ async function createPdfReport(scanDoc) {
     .map((part) => scanDoc[part])
     .find(Boolean);
   if (previewPart) {
-    const previewPath = path.join(uploadsDir, previewPart);
-    if (fs.existsSync(previewPath)) {
+    const previewSource = await resolvePdfImageSource(previewPart, uploadsDir);
+    if (previewSource) {
       doc.save();
       doc.roundedRect(58, 170, 350, 160, 18).clip();
-      doc.image(previewPath, 58, 170, {
+      doc.image(previewSource, 58, 170, {
         fit: [350, 160],
         align: "center",
         valign: "center",
@@ -323,25 +385,46 @@ async function createPdfReport(scanDoc) {
   });
 
   const parts = ["side", "neck", "back", "legs", "under"];
-  parts.forEach((part) => {
-    const filename = scanDoc[part];
-    if (!filename) return;
-    const imgPath = path.join(uploadsDir, filename);
-    if (!fs.existsSync(imgPath)) return;
+  for (const part of parts) {
+    const fileValue = scanDoc[part];
+    if (!fileValue) continue;
+
+    const imageSource = await resolvePdfImageSource(fileValue, uploadsDir);
+    if (!imageSource) continue;
+
     doc.addPage();
     doc.fontSize(16).text(part.toUpperCase(), { align: "center" });
     doc.moveDown();
-    doc.image(imgPath, {
+    doc.image(imageSource, {
       fit: [500, 400],
       align: "center",
       valign: "center",
     });
-  });
+  }
 
   doc.end();
 
   return new Promise((resolve, reject) => {
-    stream.on("finish", () => resolve(fileName));
+    stream.on("finish", async () => {
+      try {
+        const uploadResult = await cloudinary.uploader.upload(filePath, {
+          folder: "uploads/reports",
+          resource_type: "raw",
+          public_id: path.parse(fileName).name,
+          format: "pdf",
+        });
+
+        try {
+          fs.unlinkSync(filePath);
+        } catch (unlinkErr) {
+          console.warn("Could not remove local PDF after Cloudinary upload:", unlinkErr.message);
+        }
+
+        resolve(uploadResult.secure_url || uploadResult.url);
+      } catch (uploadErr) {
+        reject(uploadErr);
+      }
+    });
     stream.on("error", reject);
   });
 }
@@ -373,11 +456,11 @@ const scan = new Scan({
 
 cowId:req.body.cowId,
 
-side:req.files?.side?.[0]?.filename || null,
-neck:req.files?.neck?.[0]?.filename || null,
-back:req.files?.back?.[0]?.filename || null,
-legs:req.files?.legs?.[0]?.filename || null,
-under:req.files?.under?.[0]?.filename || null,
+side:req.files?.side?.[0]?.path || null,
+neck:req.files?.neck?.[0]?.path || null,
+back:req.files?.back?.[0]?.path || null,
+legs:req.files?.legs?.[0]?.path || null,
+under:req.files?.under?.[0]?.path || null,
 
 lsd_percent:Number(req.body.lsd_percent || 0),
 avg_score:Number(req.body.avg_score || 0),
@@ -405,7 +488,13 @@ animalAge: req.body.animalAge || "",
  visibility_scores: (() => {
    try { return JSON.parse(req.body.visibility_scores || "[]"); } catch { return []; }
  })(),
- reportDate: req.body.reportDate || ""
+reportDate: req.body.reportDate || ""
+,
+ remedies: (() => {
+   try { return normalizeRemedies(JSON.parse(req.body.remedies || "[]")); } catch { return []; }
+ })(),
+ remedySource: req.body.remedySource || "static",
+ remedyModel: req.body.remedyModel || ""
 
 });
 

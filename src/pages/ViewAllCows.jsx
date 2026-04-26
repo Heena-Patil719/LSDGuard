@@ -1,61 +1,89 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "../context/useLanguage";
+import { useTranslatedTexts } from "../hooks/useTranslatedText";
+import { apiBase, getCowImageUrl } from "../utils/image";
 
-const fileBase =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_FILE_BASE) ||
-  "http://localhost:5000";
+const getStoredUserId = () => {
+  try {
+    const rawUser = localStorage.getItem("user");
+    if (!rawUser) return "";
 
-const getCowPhotoSrc = (photo) => {
-  if (!photo) return "";
-  if (photo.startsWith("http://") || photo.startsWith("https://")) return photo;
-  return `${fileBase}/uploads/${encodeURIComponent(photo)}`;
+    const user = JSON.parse(rawUser);
+    return user?._id || user?.id || user?.userId || "";
+  } catch (error) {
+    console.error("Could not parse stored user:", error);
+    return "";
+  }
 };
-
+ 
 export default function ViewAllCows({ onClose }) {
   const [cows, setCows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [brokenImages, setBrokenImages] = useState({});
   const navigate = useNavigate();
-  const { t, translateCowName } = useLanguage();
-
+  const { t } = useLanguage();
+  const translatedNames = useTranslatedTexts(cows.map((cow) => cow.cowName));
+  const translatedNameMap = new Map(
+    cows.map((cow, index) => [cow.cowName, translatedNames[index] || cow.cowName]),
+  );
+ 
   useEffect(() => {
-    const storedUser = localStorage.getItem("user");
-    if (!storedUser) {
+    const userId = getStoredUserId();
+    if (!userId) {
       setLoading(false);
       return;
     }
 
-    const user = JSON.parse(storedUser);
-    if (!user?._id) {
-      setLoading(false);
-      return;
-    }
-
-    fetch(`${fileBase}/api/cow/user/${user._id}`)
-      .then((res) => res.json())
+    fetch(`${apiBase}/cow/user/${userId}`)
+      .then(async (res) => {
+        const data = await res.json().catch(() => []);
+        if (!res.ok) {
+          throw new Error(data.message || "Failed to fetch cows");
+        }
+        return data;
+      })
       .then((data) => {
+        setError("");
         setCows(Array.isArray(data) ? data : []);
       })
       .catch((err) => {
         console.log("Fetch error:", err);
+        setError(err.message || "Failed to load cows");
         setCows([]);
       })
       .finally(() => setLoading(false));
   }, []);
 
+  const handleClose = () => {
+    if (typeof onClose === "function") {
+      onClose();
+      return;
+    }
+
+    navigate(-1);
+  };
+ 
   return (
     <div style={styles.overlay}>
       <div style={styles.popup}>
         <div style={styles.header}>
           <h2 style={styles.title}>{t("viewAllCows.title")}</h2>
-          <button style={styles.closeBtn} onClick={onClose}>
+          <button style={styles.closeBtn} onClick={handleClose}>
             {"<-"}
           </button>
         </div>
-
+ 
         {loading ? (
           <p style={styles.centerText}>{t("common.loading")}</p>
+        ) : error ? (
+          <div style={styles.emptyBox}>
+            <p>{error}</p>
+            <button style={styles.addBtn} onClick={handleClose}>
+              {t("common.back", "Back")}
+            </button>
+          </div>
         ) : cows.length === 0 ? (
           <div style={styles.emptyBox}>
             <p>{t("viewAllCows.empty")}</p>
@@ -66,13 +94,13 @@ export default function ViewAllCows({ onClose }) {
         ) : (
           <div style={styles.list}>
             {cows.map((cow) => {
-              const displayName = translateCowName(cow.cowName);
+              const displayName = translatedNameMap.get(cow.cowName) || cow.cowName;
               return (
                 <div key={cow._id} style={styles.card}>
                   <div style={styles.avatar}>
-                    {cow.photo && !brokenImages[cow._id] ? (
+                    {getCowImageUrl(cow) && !brokenImages[cow._id] ? (
                       <img
-                        src={getCowPhotoSrc(cow.photo)}
+                        src={getCowImageUrl(cow)}
                         alt={displayName}
                         style={styles.avatarImg}
                         onError={() =>
@@ -85,7 +113,7 @@ export default function ViewAllCows({ onClose }) {
                       </div>
                     )}
                   </div>
-
+ 
                   <div>
                     <h3 style={styles.cowName}>{displayName}</h3>
                     <p style={styles.meta}>
@@ -93,7 +121,7 @@ export default function ViewAllCows({ onClose }) {
                     </p>
                     <p style={styles.meta}>{t("cowDetails.milkProduction")}: {cow.milkProduction} L</p>
                   </div>
-
+ 
                   <button
                     style={styles.viewBtn}
                     onClick={() => navigate(`/cow/${cow._id}`)}
@@ -109,7 +137,7 @@ export default function ViewAllCows({ onClose }) {
     </div>
   );
 }
-
+ 
 const styles = {
   overlay: {
     position: "fixed",
@@ -218,3 +246,4 @@ const styles = {
     fontWeight: "700",
   },
 };
+ 

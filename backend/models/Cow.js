@@ -64,6 +64,14 @@ const cowSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    lastVaccinationDate: {
+      type: Date,
+      default: null,
+    },
+    lastVaccinationDoctor: {
+      type: String,
+      default: "",
+    },
 
     // NEW — one entry per pending vaccination
     vaccinationSlots: {

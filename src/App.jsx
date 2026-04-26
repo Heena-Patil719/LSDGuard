@@ -14,6 +14,7 @@ import { Activity, BellRing, Camera, MapPinned, ShieldCheck, Stethoscope } from 
 
 import Login from "./login/Login";
 import Signup from "./login/Signup";
+import ForgotPassword from "./login/ForgotPassword";
 import Home from "./pages/Home";
 import AddCow from "./pages/AddCow";
 import ViewAllCows from "./pages/ViewAllCows";
@@ -63,6 +64,8 @@ function Landing() {
               <span>{t("landing.match")}</span>
             </div>
             <div className="landing-v2-cow-wrap">
+              <div className="landing-v2-moo landing-v2-moo-main">Moo</div>
+              <div className="landing-v2-moo landing-v2-moo-echo">Moo Moo</div>
               <img src={cow} alt="LSDGuard scan" className="landing-v2-cow" />
               <div className="landing-v2-scan-line" />
             </div>
@@ -180,13 +183,14 @@ function Landing() {
 
 function AppRoutes({ setTheme }) {
   const location = useLocation();
-  const isPublicRoute = ["/", "/login", "/signup"].includes(location.pathname);
+  const isPublicRoute = ["/", "/login", "/signup", "/forgot-password"].includes(location.pathname);
 
   const routeContent = (
-    <Routes>
+    <Routes location={location} key={location.pathname}>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/home" element={<Home setTheme={setTheme} />} />
       <Route path="/view-cows" element={<ViewAllCows />} />
       <Route path="/add-cow" element={<AddCow />} />
@@ -216,7 +220,7 @@ function AppRoutes({ setTheme }) {
 
   return (
     <div className="app-shell">
-      <div className="app-theme">{routeContent}</div>
+      <div className="app-theme content-fit-theme">{routeContent}</div>
     </div>
   );
 }
