@@ -211,6 +211,22 @@ input::placeholder,
   font-size: 18px;
 }
 
+.role-static {
+  width: 100%;
+  padding: 15px 16px;
+  border-radius: 16px;
+  color: var(--text);
+  border: 1.5px solid var(--app-border);
+  background: var(--input);
+  font-size: 19px;
+  margin-top: 0;
+}
+
+.role-badge {
+  font-weight: 600;
+  color: var(--success-text);
+}
+
 .location-box {
   display: flex;
   gap: 10px;
@@ -886,4 +902,11 @@ input::placeholder,
   .captcha-refresh {
     min-height: 48px;
   }
+  .recaptcha-wrap {
+  margin-top: 18px;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: center;
 }
+}
+

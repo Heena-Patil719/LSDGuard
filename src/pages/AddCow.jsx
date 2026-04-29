@@ -116,6 +116,29 @@ export default function AddCow() {
       }
     }
 
+    // --- Add next due vaccination slot if last vaccination is set ---
+    let updatedSlots = [...vaccinationSlots];
+    if (form.lastVaccinationDate && form.lastVaccinationDoctor.trim()) {
+      const lastDate = new Date(form.lastVaccinationDate);
+      if (!Number.isNaN(lastDate.getTime())) {
+        const nextDate = new Date(lastDate);
+        nextDate.setFullYear(nextDate.getFullYear() + 1);
+        const nextDateStr = nextDate.toISOString().slice(0, 10); // yyyy-mm-dd
+        // Only add if not already present
+        const alreadyExists = updatedSlots.some(
+          (slot) => slot.date === nextDateStr && slot.doctor === form.lastVaccinationDoctor.trim()
+        );
+        if (!alreadyExists) {
+          updatedSlots.push({
+            date: nextDateStr,
+            time: "09:00", // default time
+            doctor: form.lastVaccinationDoctor.trim(),
+            status: "upcoming,pending", // if your backend expects a status
+          });
+        }
+      }
+    }
+
     setLoading(true);
 
     const formData = new FormData();
@@ -128,8 +151,8 @@ export default function AddCow() {
     formData.append("vaccinationsPending", form.vaccinationsPending);
 
     // Send first slot into legacy fields so backend stays unchanged
-    if (pendingCount > 0 && vaccinationSlots.length > 0) {
-      const first = vaccinationSlots[0];
+    if (pendingCount > 0 && updatedSlots.length > 0) {
+      const first = updatedSlots[0];
       const combined = first.date && first.time ? `${first.date}T${first.time}` : "";
       formData.append("pendingVaccinationDate", combined);
       formData.append("pendingVaccinationDoctor", first.doctor.trim());
@@ -141,7 +164,7 @@ export default function AddCow() {
     formData.append("lastVaccinationDate", form.lastVaccinationDate);
     formData.append("lastVaccinationDoctor", form.lastVaccinationDoctor.trim());
     // Send full slots array as JSON
-    formData.append("vaccinationSlots", JSON.stringify(vaccinationSlots));
+    formData.append("vaccinationSlots", JSON.stringify(updatedSlots));
 
     formData.append("photo", photo);
     if (report) formData.append("healthReport", report);
@@ -384,26 +407,19 @@ export default function AddCow() {
           <div style={styles.nextDueCard}>
             <div style={styles.nextDueLabel}>{t("addCow.nextVaccinationDue")}</div>
             <div style={styles.nextDueValue}>{nextVaccination.dueDateString}</div>
-            <div
-              style={{
-                ...styles.nextDueStatus,
-                color:
-                  form.lastVaccinationDate && nextVaccination.days !== null
-                    ? nextVaccination.days <= 30
-                      ? "#b91c1c"
-                      : "var(--text-secondary)"
-                    : "var(--text-secondary)",
-              }}
-            >
-              {nextVaccination.status}
-            </div>
+              <div style={{ ...styles.nextDueStatus, color: form.lastVaccinationDate && nextVaccination.days !== null ? nextVaccination.days <= 30 ? "#b91c1c" : "var(--text-secondary)" : "var(--text-secondary)" }}>
+                {nextVaccination.status.replace(/\{\{date\}\}/g, "").replace(/^Next vaccination due on .*/, "")}
+              </div>
           </div>
         </div>
 
         {/* ── STEP 6 · Health Report ── */}
-        <StepLabel number="6" title={t("addCow.previousHealthReport")} />
 
+        <StepLabel number="6" title={t("addCow.previousHealthReport")} />
         <div style={styles.card}>
+          <div style={{ marginBottom: 8, fontSize: 12, color: "#888" }}>
+            (PDF or image file, max 2MB recommended. Only upload clear images or readable PDFs of the health report.)
+          </div>
           <label style={styles.uploadBox}>
             <span style={styles.uploadIcon}>+</span>
             {t("addCow.uploadPastReport")}

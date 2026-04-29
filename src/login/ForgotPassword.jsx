@@ -1,16 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./login.css";
-import emailjs from "@emailjs/browser";
 import { useLanguage } from "../context/useLanguage";
 
 const API_BASE =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
   "http://localhost:5000";
-const EMAILJS_SERVICE_ID = "service_mj99z0u";
-const EMAILJS_TEMPLATE_ID = "template_zui8h1l";
-const EMAILJS_PUBLIC_KEY = "DQtGufAKcu7qTOoOA";
-
 const isStrongPassword = (password) =>
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/.test(String(password || ""));
 
@@ -81,26 +76,16 @@ export default function ForgotPassword() {
         throw new Error(data.message || t("auth.resetCodeSendFailed"));
       }
 
-      if (data.deliveryMode === "client-emailjs" && data.otp) {
-        await emailjs.send(
-          EMAILJS_SERVICE_ID,
-          EMAILJS_TEMPLATE_ID,
-          {
-            to_email: trimmedEmail,
-            to_name: data.name || "User",
-            otp: data.otp,
-            passcode: data.otp,
-            verification_code: data.otp,
-            app_name: "LSDGuard",
-            message: `Your LSDGuard password reset verification code is ${data.otp}. It expires in 10 minutes.`,
-          },
-          EMAILJS_PUBLIC_KEY,
-        );
-      }
-
       setEmail(trimmedEmail);
       setStep(2);
-      alert(t("auth.resetCodeSent", "Verification code sent to your email"));
+
+      if (data.deliveryMode === "dev-otp" && data.otp) {
+        alert(
+          `${data.message || "Email delivery failed."} Use verification code ${data.otp} to continue.`,
+        );
+      } else {
+        alert(t("auth.resetCodeSent", "Verification code sent to your email"));
+      }
     } catch (error) {
       alert(error.message || t("auth.resetCodeSendFailed"));
     } finally {

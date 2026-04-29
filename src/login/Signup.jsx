@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import "./login.css";
-import signupImg from "../images/signup.png";
+import fallbackSignupImg from "../images/cow.png";
 import google from "../images/google.png";
 import {
   signInWithPopup,
@@ -19,6 +19,7 @@ const API_BASE =
 
 export default function Signup() {
   const { t } = useLanguage();
+  const signupImg = `${API_BASE}/uploads/COWIMG.png`;
   const [form, setForm] = useState({
     name: "",
     mobile: "",
@@ -39,6 +40,13 @@ export default function Signup() {
   const [confirmTouched, setConfirmTouched] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [heroImageSrc, setHeroImageSrc] = useState(signupImg);
+  const [publicStats, setPublicStats] = useState({
+    farmersCount: 0,
+    scansCount: 0,
+    statesCount: 0,
+    accuracyPercent: 95,
+  });
 
   const navigate = useNavigate();
 
@@ -136,6 +144,29 @@ export default function Signup() {
   }, [navigate]);
 
   useEffect(() => {
+    let active = true;
+
+    fetch(`${API_BASE}/api/user/platform-stats`)
+      .then((response) => response.json())
+      .then((data) => {
+        if (!active) return;
+        setPublicStats({
+          farmersCount: Number(data.farmers || 0),
+          scansCount: Number(data.scans || 0),
+          statesCount: Number(data.states || 0),
+          accuracyPercent: Number(data.accuracy || 95),
+        });
+      })
+      .catch((error) => {
+        console.error("Public stats load failed:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let interval;
     if (otpSent && otpTimer > 0) {
       interval = setInterval(() => {
@@ -214,6 +245,12 @@ export default function Signup() {
   };
 
   const isValidEmail = (currentEmail) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(currentEmail);
+
+  const formatCompactNumber = (value) => {
+    if (value >= 100000) return `${(value / 100000).toFixed(1).replace(/\.0$/, "")}L+`;
+    if (value >= 1000) return `${(value / 1000).toFixed(1).replace(/\.0$/, "")}K+`;
+    return `${value}`;
+  };
 
   const sendOtp = () => {
     if (!form.name || !form.mobile || !form.village || !form.email || !isValidEmail(form.email)) {
@@ -310,17 +347,24 @@ export default function Signup() {
 
       <div className="auth-shell signup-shell">
         <div className="auth-visual signup-visual">
-          <img src={signupImg} className="auth-hero-image" alt="signup" />
+          <div className="auth-hero-wrap">
+            <img
+              src={heroImageSrc}
+              className="auth-hero-image"
+              alt="signup"
+              onError={() => setHeroImageSrc(fallbackSignupImg)}
+            />
+          </div>
           <div className="auth-visual-card">
             <h2>{t("auth.signupVisualTitle")}</h2>
             <p>{t("auth.signupVisualText")}</p>
           </div>
 
           <div className="auth-metric-grid">
-            <div><strong>10K+</strong><span>{t("auth.farmers")}</span></div>
-            <div><strong>1.2L+</strong><span>{t("auth.scans")}</span></div>
-            <div><strong>18</strong><span>{t("auth.states")}</span></div>
-            <div><strong>95%</strong><span>{t("auth.accuracy")}</span></div>
+            <div><strong>{formatCompactNumber(publicStats.farmersCount)}</strong><span>{t("auth.farmers")}</span></div>
+            <div><strong>{formatCompactNumber(publicStats.scansCount)}</strong><span>{t("auth.scans")}</span></div>
+            <div><strong>{publicStats.statesCount}</strong><span>{t("auth.states")}</span></div>
+            <div><strong>{publicStats.accuracyPercent}%</strong><span>{t("auth.accuracy")}</span></div>
           </div>
         </div>
 
@@ -364,15 +408,9 @@ export default function Signup() {
             </div>
 
             <div className="field-label">{t("common.role")}</div>
-            <select
-              className="role-select"
-              value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
-            >
-              <option value="">{t("auth.selectRole")}</option>
-              <option value="Farmer">{t("auth.farmer")}</option>
-              <option value="Vet">{t("auth.vet")}</option>
-            </select>
+            <div className="role-static">
+              <span className="role-badge">{t("auth.farmer")}</span>
+            </div>
 
             {!otpSent && !otpVerified && (
               <button type="button" className="signin-btn" onClick={sendOtp}>

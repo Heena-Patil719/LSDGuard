@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import "./login.css";
 import loginImg from "../images/login-cute-cow.png";
 import google from "../images/google.png";
-import { RotateCw } from "lucide-react";
 import {
   signInWithPopup,
   signInWithRedirect,
@@ -12,15 +11,11 @@ import {
 } from "firebase/auth";
 import { auth, provider } from "../firebase";
 import { useLanguage } from "../context/useLanguage";
+import ReCAPTCHA from "react-google-recaptcha";
 
 const API_BASE =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE) ||
   "http://localhost:5000";
-
-function generateCaptcha(length = 6) {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-}
 
 export default function Login() {
   const navigate = useNavigate();
@@ -30,13 +25,8 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [captchaCode, setCaptchaCode] = useState(() => generateCaptcha());
-  const [captchaInput, setCaptchaInput] = useState("");
-
-  const refreshCaptcha = () => {
-    setCaptchaCode(generateCaptcha());
-    setCaptchaInput("");
-  };
+  const [captchaToken, setCaptchaToken] = useState(null);
+  const recaptchaRef = useRef(null);
 
   const resolveGoogleProfile = async (result, credential) => {
     const providerData = Array.isArray(result.user?.providerData)
@@ -128,9 +118,8 @@ export default function Login() {
       return;
     }
 
-    if (captchaInput.trim() !== captchaCode) {
-      alert(t("auth.invalidCaptcha"));
-      refreshCaptcha();
+    if (!captchaToken) {
+      alert(t("auth.invalidCaptcha", "Please complete the reCAPTCHA verification"));
       return;
     }
 
@@ -159,10 +148,14 @@ export default function Login() {
         navigate("/home");
       } else {
         alert(data.message || "Login failed");
+        recaptchaRef.current?.reset();
+        setCaptchaToken(null);
       }
     } catch (error) {
       console.error("Login Error ->", error);
       alert("Server error. Please try again.");
+      recaptchaRef.current?.reset();
+      setCaptchaToken(null);
     } finally {
       setLoading(false);
     }
@@ -240,28 +233,14 @@ export default function Login() {
               </span>
             </div>
 
-            <div className="field-label">{t("auth.captchaLabel")}</div>
-            <p className="auth-helper-text">{t("auth.solveCaptcha")}</p>
-            <div className="captcha-row">
-              <div className="captcha-box" aria-label={t("auth.captchaLabel")}>
-                {captchaCode}
-              </div>
-              <button
-                type="button"
-                className="captcha-refresh"
-                onClick={refreshCaptcha}
-                aria-label={t("auth.refreshCaptcha")}
-                title={t("auth.refreshCaptcha")}
-              >
-                <RotateCw size={16} />
-                <span>{t("auth.refreshCaptcha")}</span>
-              </button>
-            </div>
-            <input
-              placeholder={t("auth.captchaPlaceholder")}
-              value={captchaInput}
-              onChange={(e) => setCaptchaInput(e.target.value)}
-            />
+<div className="recaptcha-wrap">
+  <ReCAPTCHA
+    ref={recaptchaRef}
+    sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+    onChange={(token) => setCaptchaToken(token)}
+    onExpired={() => setCaptchaToken(null)}
+  />
+</div>
 
             <button
               type="button"

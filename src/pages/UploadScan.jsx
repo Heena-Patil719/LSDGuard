@@ -274,10 +274,21 @@ export default function UploadScan() {
     try {
       // ── Step 1: Call real ML /predict endpoint ────────────────────────────
       const mlForm = new FormData();
+
       // predict.py expects the field name "images" (List[UploadFile])
       uploadedFiles.forEach((file) => {
         mlForm.append("images", file);
       });
+
+      // ✅ Send symptoms as a JSON string form field so the backend can
+      //    incorporate them directly into the LSD probability score.
+      mlForm.append("symptoms", JSON.stringify({
+        fever: earlySymptoms.fever,
+        milkReduced: earlySymptoms.milkReduced,
+        eatingLess: earlySymptoms.eatingLess,
+        discharge: earlySymptoms.discharge,
+        vaccinated: earlySymptoms.vaccinated,
+      }));
 
       const mlRes = await fetch(`${ML_API_URL}/predict`, {
         method: "POST",
@@ -291,8 +302,8 @@ export default function UploadScan() {
 
       const mlData = await mlRes.json();
       // mlData shape from predict.py:
-      // { lsd_percent, avg_score, per_image, per_image_severity,
-      //   severity, visibility_scores, validation_scores, ... }
+      // { lsd_percent, avg_score, per_image, per_image_raw, symptom_boost,
+      //   per_image_severity, severity, visibility_scores, validation_scores, ... }
 
       const remedies = buildRemedies(mlData.severity, earlySymptoms);
 
@@ -363,6 +374,8 @@ export default function UploadScan() {
         avg_score: mlData.avg_score,
         severity: mlData.severity,
         per_image: mlData.per_image,
+        per_image_raw: mlData.per_image_raw,       // raw pre-symptom scores
+        symptom_boost: mlData.symptom_boost,        // how much symptoms added
         per_image_severity: mlData.per_image_severity,
         visibility_scores: mlData.visibility_scores,
         reportDate:
@@ -481,6 +494,7 @@ export default function UploadScan() {
             onChange={(e) =>
               setChecklist({ ...checklist, daylight: e.target.checked })
             }
+             style={{ transform: "scale(2)", cursor: "pointer" }}
           />
         </label>
 
@@ -492,6 +506,7 @@ export default function UploadScan() {
             onChange={(e) =>
               setChecklist({ ...checklist, centered: e.target.checked })
             }
+             style={{ transform: "scale(2)", cursor: "pointer" }}
           />
         </label>
 
@@ -503,6 +518,7 @@ export default function UploadScan() {
             onChange={(e) =>
               setChecklist({ ...checklist, clear: e.target.checked })
             }
+             style={{ transform: "scale(2)", cursor: "pointer" }}
           />
         </label>
       </div>
