@@ -6,9 +6,23 @@ const vaccinationSlotSchema = new mongoose.Schema(
     date: { type: String, default: "" },   // "YYYY-MM-DD"
     time: { type: String, default: "" },   // "HH:MM"
     doctor: { type: String, default: "" },
+    kind: {
+      type: String,
+      enum: ["upcoming", "missed"],
+      default: "upcoming",
+    },
     completed: { type: Boolean, default: false },
   },
   { _id: true }
+);
+
+const doctorReportMetaSchema = new mongoose.Schema(
+  {
+    url: { type: String, default: "" },
+    name: { type: String, default: "" },
+    publicId: { type: String, default: "" },
+  },
+  { _id: false }
 );
 
 const cowSchema = new mongoose.Schema(
@@ -82,11 +96,31 @@ const cowSchema = new mongoose.Schema(
     photo: {
       type: String,
     },
+    photoUrl: {
+      type: String,
+      default: "",
+    },
+    photoPublicId: {
+      type: String,
+      default: "",
+    },
     healthReport: {
       type: String,
     },
+    healthReportName: {
+      type: String,
+      default: "",
+    },
+    healthReportPublicId: {
+      type: String,
+      default: "",
+    },
     doctorReports: {
       type: [String],
+      default: [],
+    },
+    doctorReportMeta: {
+      type: [doctorReportMetaSchema],
       default: [],
     },
   },

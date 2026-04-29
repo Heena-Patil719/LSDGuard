@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, Marker, Popup, Circle } from "react-leaflet";
 import { useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { apiBase } from "../utils/api";
 
 
 const getColor = (percent) => {
@@ -96,22 +97,24 @@ export default function OutbreakPage() {
   const [activeTab, setActiveTab] = useState("nearby");
   const [searchQuery, setSearchQuery] = useState("");
   const navigate = useNavigate();
+  const storedUser = localStorage.getItem("user");
+  const parsedUser = storedUser ? JSON.parse(storedUser) : null;
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude: lat, longitude: lng } = pos.coords;
         setMyLocation({ lat, lng });
         setLocationSrc("gps");
         try {
-          await fetch("http://localhost:5000/api/user/save-location", {
+          if (!parsedUser?._id) return;
+
+          await fetch(`${apiBase}/user/save-location`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
-            body: JSON.stringify({ lat, lng }),
+            body: JSON.stringify({ userId: parsedUser._id, lat, lng }),
           });
         } catch (e) {
           console.warn("Could not save location:", e);
@@ -122,10 +125,10 @@ export default function OutbreakPage() {
         setMyLocation({ lat: 18.9894, lng: 73.1175 });
       }
     );
-  }, []);
+  }, [parsedUser?._id]);
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/user/outbreak-data")
+    fetch(`${apiBase}/user/outbreak-data`)
       .then((r) => r.json())
       .then(setFarmers)
       .catch(console.error);

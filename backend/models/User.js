@@ -59,6 +59,11 @@ lng: { type: Number, default: null },
       default: null,
     },
 
+    profileImagePublicId: {
+      type: String,
+      default: null,
+    },
+
     // ✅ NEW: Google auth fields
     authProvider: {
       type: String,

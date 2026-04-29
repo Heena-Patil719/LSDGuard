@@ -1,8 +1,4 @@
-import { apiBase, fileBase } from "../utils/image";
-
-const ML_API_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_ML_API) ||
-  `${fileBase.replace(/:5000$/, ":8000")}`;
+import { apiBase } from "../utils/image";
 
 const API_BASE = apiBase;
 
@@ -12,7 +8,7 @@ export async function predictLSD(image1, image2, image3) {
   formData.append("image2", image2);
   formData.append("image3", image3);
 
-  const response = await fetch(`${ML_API_URL}/predict`, {
+  const response = await fetch(`${API_BASE}/scan/predict`, {
     method: "POST",
     body: formData,
   });

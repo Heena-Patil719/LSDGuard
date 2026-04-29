@@ -1,7 +1,11 @@
+from pathlib import Path
 from ultralytics import YOLO
 import sys
 
-model = YOLO("yolov8n.pt")  # pretrained model
+BASE_DIR = Path(__file__).resolve().parent.parent
+MODEL_PATH = BASE_DIR / "yolov8n.pt"
+
+model = YOLO(str(MODEL_PATH))
 
 img_path = sys.argv[1]
 

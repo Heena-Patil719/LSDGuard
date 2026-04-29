@@ -6,11 +6,12 @@ import { useResolvedImage } from "../hooks/useResolvedImage";
 
 export default function HamburgerDrawer({ open, onClose, userName, user, setTheme }) {
   const navigate = useNavigate();
-  const [showThemeModal, setShowThemeModal] = useState(false);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
+  const [showThemeOptions, setShowThemeOptions] = useState(false);
   const [imageBroken, setImageBroken] = useState(false);
   const { language, setLanguage, availableLanguages, t } = useLanguage();
   const currentLanguageName = t(`language.names.${language}`, language.toUpperCase());
+  const [themeMode, setThemeMode] = useState(localStorage.getItem("theme") || "light");
   const profileImageUrl = getUserProfileImageUrl(user);
   const resolvedProfileImageUrl = useResolvedImage(profileImageUrl);
 
@@ -25,7 +26,7 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
     if (setTheme) {
       setTheme(mode);
     }
-    setShowThemeModal(false);
+    setThemeMode(mode);
   };
 
   const changeLanguage = (nextLanguage) => {
@@ -68,14 +69,49 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
         <div style={styles.sectionTitle}>{t("menu.healthMonitoring")}</div>
         <div style={styles.item} onClick={() => navigate("/vaccination")}>{t("menu.vaccinationTracker")}</div>
         <div style={styles.item} onClick={() => navigate("/disease-info")}>{t("menu.diseaseInformation")}</div>
-        <div style={styles.item} onClick={() => navigate("/notifications")}>{t("menu.notifications")}</div>
 
         <div style={styles.sectionTitle}>{t("menu.settings")}</div>
-        <div style={styles.item} onClick={() => setShowThemeModal(true)}>{t("menu.appearance")}</div>
+        <div style={styles.itemColumn}>
+          <button
+            type="button"
+            style={styles.itemDropdownTrigger}
+            onClick={() => setShowThemeOptions((current) => !current)}
+          >
+            {t("menu.appearance")}
+          </button>
+
+          {showThemeOptions ? (
+            <div style={styles.dropdownOptions}>
+              <button
+                type="button"
+                style={{
+                  ...styles.dropdownOption,
+                  ...(themeMode === "light" ? styles.activeDropdownOption : null),
+                }}
+                onClick={() => changeTheme("light")}
+              >
+                {t("menu.lightTheme")}
+              </button>
+              <button
+                type="button"
+                style={{
+                  ...styles.dropdownOption,
+                  ...(themeMode === "dark" ? styles.activeDropdownOption : null),
+                }}
+                onClick={() => changeTheme("dark")}
+              >
+                {t("menu.darkTheme")}
+              </button>
+            </div>
+          ) : null}
+        </div>
+
         <div style={styles.item} onClick={() => setShowLanguageModal(true)}>
           {t("menu.language")} - {currentLanguageName}
         </div>
-        <div style={styles.item}>{t("menu.privacy")}</div>
+        <div style={styles.item} onClick={() => navigate("/privacy-data")}>
+          {t("menu.privacy")}
+        </div>
 
         <div style={styles.sectionTitle}>{t("menu.help")}</div>
         <div style={styles.item} onClick={() => navigate("/help/scanner")}>
@@ -90,26 +126,6 @@ export default function HamburgerDrawer({ open, onClose, userName, user, setThem
 
         <div style={styles.logout} onClick={logout}>{t("common.logout")}</div>
       </div>
-
-      {showThemeModal && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modal}>
-            <h3 style={styles.modalTitle}>{t("menu.selectTheme")}</h3>
-
-            <button style={styles.themeBtn} onClick={() => changeTheme("light")}>
-              {t("menu.lightTheme")}
-            </button>
-
-            <button style={styles.themeBtn} onClick={() => changeTheme("dark")}>
-              {t("menu.darkTheme")}
-            </button>
-
-            <button style={styles.cancelBtn} onClick={() => setShowThemeModal(false)}>
-              {t("common.cancel")}
-            </button>
-          </div>
-        </div>
-      )}
 
       {showLanguageModal && (
         <div style={styles.modalOverlay}>
@@ -229,6 +245,49 @@ const styles = {
     borderRadius: "14px",
   },
 
+  itemColumn: {
+    padding: "0",
+    borderRadius: "14px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+  },
+
+  itemDropdownTrigger: {
+    width: "100%",
+    padding: "12px 10px",
+    borderRadius: "14px",
+    border: "none",
+    background: "transparent",
+    cursor: "pointer",
+    fontSize: "14px",
+    color: "var(--text)",
+    textAlign: "left",
+  },
+
+  dropdownOptions: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+    padding: "0 10px 6px 22px",
+  },
+
+  dropdownOption: {
+    width: "100%",
+    padding: "2px 0",
+    border: "none",
+    background: "transparent",
+    color: "var(--text)",
+    fontSize: "14px",
+    cursor: "pointer",
+    textAlign: "left",
+  },
+
+  activeDropdownOption: {
+    color: "var(--success-text)",
+    fontWeight: "700",
+  },
+
   logout: {
     marginTop: "22px",
     color: "var(--danger-text)",
@@ -247,6 +306,7 @@ const styles = {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
+    padding: "24px 12px",
     zIndex: 2000,
   },
 
@@ -255,6 +315,7 @@ const styles = {
     padding: "22px",
     borderRadius: "22px",
     width: "270px",
+    maxWidth: "calc(100vw - 28px)",
     textAlign: "center",
     boxShadow: "0 18px 34px rgba(0,0,0,0.18)",
   },
